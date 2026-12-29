@@ -39,6 +39,10 @@ class NegotiationRound(IdMixin, CreatedAtMixin, Base):
     conflicts: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, default=list, server_default=text("'[]'::jsonb")
     )
+    # Scored plans, best first. Later code reads them as one document.
+    plans: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
     group_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 

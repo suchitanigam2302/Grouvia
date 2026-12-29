@@ -14,19 +14,22 @@ from app.graph.state import AgentResult, AgentTask, ProposalState
 
 def build_proposal_graph(llm: StructuredLLM, catalogue: Catalogue) -> CompiledStateGraph:
     def personal_agent(task: AgentTask) -> dict[str, list[AgentResult]]:
-        try:
-            proposal = propose_trip(llm, catalogue, task.context)
-            result = AgentResult(user_id=task.user_id, proposal=proposal)
-        except (NoFeasibleOptionError, InvalidProposalError, LLMError) as exc:
-            # One member's expected problem must not cancel the other agents.
-            result = AgentResult(user_id=task.user_id, problem=str(exc))
-        return {"results": [result]}
+        return {"results": [run_personal_agent(llm, catalogue, task)]}
 
     graph = StateGraph(ProposalState)
     graph.add_node("personal_agent", personal_agent)
     graph.add_conditional_edges(START, start_agents, ["personal_agent"])
     graph.add_edge("personal_agent", END)
     return graph.compile()
+
+
+def run_personal_agent(llm: StructuredLLM, catalogue: Catalogue, task: AgentTask) -> AgentResult:
+    try:
+        proposal = propose_trip(llm, catalogue, task.context)
+        return AgentResult(user_id=task.user_id, proposal=proposal)
+    except (NoFeasibleOptionError, InvalidProposalError, LLMError) as exc:
+        # One member's expected problem must not cancel the other agents.
+        return AgentResult(user_id=task.user_id, problem=str(exc))
 
 
 def start_agents(state: ProposalState) -> list[Send]:

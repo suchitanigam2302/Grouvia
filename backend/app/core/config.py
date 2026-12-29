@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     # Limits simultaneous Gemini calls, so large groups stay within the rate limit.
     max_parallel_agents: int = Field(default=3, ge=1, le=20)
+    max_negotiation_rounds: int = Field(default=3, ge=1, le=10)
 
     @property
     def database_url(self) -> URL:

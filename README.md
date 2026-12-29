@@ -4,9 +4,9 @@ A multi-agent system that helps a group agree on a trip. Each member is represen
 personal AI agent. The agents negotiate, and Python algorithms check budgets, constraints and
 fairness before the group approves the final itinerary.
 
-> **Status:** Phase 5 of 11 is complete. Every member of a group gets a personal agent that makes
-> checked, priced trip proposals and remembers past trips. The agents run in parallel with
-> LangGraph, but do not negotiate yet. See the
+> **Status:** Phase 6 of 11 is complete. Every member of a group gets a personal agent with its own
+> memory. The agents negotiate a shared plan in limited rounds with LangGraph, and Python checks and
+> scores every plan. Day-wise itineraries and the web interface are not built yet. See the
 > [roadmap](docs/ARCHITECTURE.md#7-development-roadmap).
 
 ## Tech stack
@@ -41,6 +41,7 @@ From `backend`:
 uv run python -m scripts.demo_personal_agent   # preferences to proposals
 uv run python -m scripts.demo_memory           # needs the database; removes its data
 uv run python -m scripts.demo_group            # one agent per member, in parallel
+uv run python -m scripts.demo_negotiation      # four agents negotiate one plan
 ```
 
 Costs are approximate estimates in ₹, not live prices.
@@ -63,3 +64,4 @@ uv run pytest -m live                 # calls the real Gemini API
 - [Phase 3 notes](docs/phases/phase-03-personal-agent.md): catalogue, preferences and the personal agent
 - [Phase 4 notes](docs/phases/phase-04-memory.md): embeddings, recall, privacy, and a measured fix
 - [Phase 5 notes](docs/phases/phase-05-parallel-agents.md): LangGraph, parallel agents and rate limits
+- [Phase 6 notes](docs/phases/phase-06-negotiation.md): the negotiation loop, scoring, consensus and privacy

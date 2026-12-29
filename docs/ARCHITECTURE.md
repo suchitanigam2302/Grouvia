@@ -66,9 +66,10 @@ flowchart TD
     C --> D["Conflict Resolver"]
     D --> E["Group Negotiator builds candidate plan"]
     E --> F["Fairness Evaluator scores plan"]
-    F -->|"not acceptable, rounds left"| C
-    F -->|"acceptable"| G["Itinerary Planner"]
-    F -->|"no rounds left"| H["Pick best feasible alternatives"]
+    F -->|"one Send per member"| R["Personal Agents review the plan"]
+    R -->|"no consensus, rounds left"| D
+    R -->|"consensus"| G["Itinerary Planner"]
+    R -->|"no rounds left"| H["Pick best feasible alternatives"]
     G --> I["Budget Optimizer"]
     I --> J["Feasibility Checker"]
     J -->|"fixable, retries left"| G
@@ -83,8 +84,12 @@ Both loops have a configurable limit, so the graph always ends.
 
 ### Scoring (starting values, tuned in Phase 7)
 
-**Preference match.** For member *m* and activity *i*, `match(m, i)` is the weighted average of
-how well the activity fits each relevant preference: 1 for a like, 0 for a dislike, 0.5 for neutral.
+**Activity match.** The weighted average over the member's activity preferences. A liked type scores
+0.7 when the plan has one such activity and 1 when it has two or more. A disliked type scores 1 minus
+its share of the plan. We score whole plans, not single activities: one beach day can satisfy a beach
+lover even when the other activities are something else.
+
+**Parts without preferences are left out**, and the remaining weights are scaled up.
 
 **Individual satisfaction (0-100):**
 
@@ -108,8 +113,8 @@ formula gives 50.
 **Hard constraints are never scored.** Breaking one rejects the plan. Otherwise a high score
 elsewhere could "pay for" serving peanuts to someone with an allergy.
 
-**Consensus** needs all three: no hard constraint broken, every member at 50 or more, and group
-satisfaction at 65 or more.
+**Consensus** needs all of these: no hard constraint broken, every member at 50 or more, group
+satisfaction at 65 or more, and no activity that an agent objected to because of a bad memory.
 
 **Fairness across trips.** A member who scored below the group average on past trips gets a
 priority multiplier between 1.0 and 1.3 when choosing between plans. It affects plan selection
@@ -160,7 +165,7 @@ erDiagram
 | `agent_memories` | agent_profile_id, source_trip_id, content, embedding, is_shared | `is_shared` defaults to false. |
 | `trips` | group_id, title, start_date, end_date, group_budget, status | End date cannot be before start date. |
 | `trip_constraints` | trip_id, user_id (nullable), type, numeric_value, text_value | NULL user = whole group. Individual trip budgets live here. |
-| `negotiation_rounds` | trip_id, run_number, round_number, status, conflicts, group_score | Unique (trip, run, round). |
+| `negotiation_rounds` | trip_id, run_number, round_number, status, conflicts, plans, group_score | Unique (trip, run, round). `plans` is ranked, best first. |
 | `agent_proposals` | round_id, agent_profile_id, content | One proposal per agent per round. |
 | `itinerary_versions` | trip_id, version_number, status, group_score, total_cost | A change creates a new version; old ones are kept. |
 | `itinerary_items` | version_id, day_number, start_time, end_time, activity_id, estimated_cost | `activity_id` refers to the catalogue. |
@@ -170,7 +175,7 @@ erDiagram
 
 - **The agent profile belongs to the user, not to the group membership.** Otherwise the agent
   would forget everything when its member joined another group.
-- **JSONB only for proposals and conflicts.** They are read as whole documents and their shape
+- **JSONB only for proposals, plans and conflicts.** They are read as whole documents and their shape
   may change. Data that is filtered, joined or validated has real columns.
 - **A new itinerary version needs new approvals.** An approval given to version 1 cannot count
   for version 2, because it points to the version, not the trip.
@@ -200,8 +205,8 @@ erDiagram
 | 3 | Preference collection, destination catalogue, one Personal Travel Agent with structured output | Done |
 | 4 | Persistent memory with pgvector and isolation tests | Done |
 | 5 | Parallel personal agents for any number of members | Done |
-| 6 | LangGraph negotiation loop with limited rounds | Next |
-| 7 | Scoring, conflict resolution and fairness algorithms | |
+| 6 | LangGraph negotiation loop, individual and group scores | Done |
+| 7 | Conflict resolution, fairness across trips, better alternatives | Next |
 | 8 | Itinerary generation, budget optimizing, feasibility checks | |
 | 9 | FastAPI endpoints and login | |
 | 10 | React frontend and approval workflow | |
