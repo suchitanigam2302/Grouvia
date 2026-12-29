@@ -11,7 +11,14 @@ from langgraph.types import Send
 from app.agents.group_negotiator import suggest_plans
 from app.agents.llm import LLMError, StructuredLLM
 from app.agents.plan_review import review_plan
-from app.algorithms.group_rules import Members, common_options, find_conflicts, rank_plans
+from app.algorithms.conflict_resolver import find_blockers, find_compromises
+from app.algorithms.fairness import Priorities
+from app.algorithms.group_rules import (
+    Members,
+    best_per_destination,
+    common_options,
+    find_conflicts,
+)
 from app.algorithms.satisfaction import is_acceptable
 from app.catalogue import Catalogue
 from app.graph.proposal_graph import run_personal_agent
@@ -29,28 +36,40 @@ from app.schemas.plan import (
 def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> CompiledStateGraph:
     def find_options(state: NegotiationState) -> dict[str, Any]:
         members = _members(state)
+        options = common_options(catalogue, members, state["group_budget"])
         return {
-            "options": common_options(catalogue, members, state["group_budget"]),
+            "options": options,
             "conflicts": find_conflicts(members),
+            "blockers": [] if options else find_blockers(catalogue, members, state["group_budget"]),
             "round_number": 0,
+            "suggestions": [],
         }
 
     def propose(task: AgentTask) -> dict[str, Any]:
         return {"proposals": [share(run_personal_agent(llm, catalogue, task))]}
 
     def negotiate(state: NegotiationState) -> dict[str, Any]:
-        rounds = state["rounds"]
-        plans = suggest_plans(
-            llm,
-            state["options"],
-            _members(state),
-            state["group_budget"],
-            state["proposals"],
-            state["conflicts"],
-            rounds[-1] if rounds else None,
-        )
+        rounds, suggestions = state["rounds"], state["suggestions"]
+        try:
+            plans = suggest_plans(
+                llm,
+                state["options"],
+                _members(state),
+                state["group_budget"],
+                state["proposals"],
+                state["conflicts"],
+                rounds[-1] if rounds else None,
+                suggestions,
+                state["priorities"],
+            )
+        except LLMError:
+            if not suggestions:
+                raise
+            plans = []  # the resolver's plans are enough to continue
+        # Earlier plans stay in the race, so a later round can never be worse.
+        earlier = [p for record in rounds for p in record.plans]
         return {
-            "plans": rank_plans(plans, _objected(state)),
+            "plans": best_per_destination([*plans, *suggestions, *earlier], _objected(state)),
             "round_number": state["round_number"] + 1,
         }
 
@@ -61,8 +80,8 @@ def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> Compile
                 llm,
                 user_id,
                 item.task.context,
-                item.plan,
-                item.destination,
+                item.plans,
+                item.destinations,
                 item.proposals,
                 item.round_number,
             )
@@ -85,15 +104,27 @@ def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> Compile
         record = RoundRecord(round_number=number, plans=plans, reviews=reviews, consensus=consensus)
         return {"rounds": [record]}
 
+    def resolve_conflicts(state: NegotiationState) -> dict[str, Any]:
+        return {
+            "suggestions": find_compromises(
+                state["options"],
+                _members(state),
+                state["group_budget"],
+                state["priorities"],
+                avoid=_objected(state),
+            )
+        }
+
     graph = StateGraph(NegotiationState)
-    for node in (find_options, propose, negotiate, review, close_round):
+    for node in (find_options, propose, negotiate, review, close_round, resolve_conflicts):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "find_options")
     graph.add_conditional_edges("find_options", _start_proposals, ["propose", END])
     graph.add_edge("propose", "negotiate")
     graph.add_conditional_edges("negotiate", _start_reviews, ["review", "close_round"])
     graph.add_edge("review", "close_round")
-    graph.add_conditional_edges("close_round", _continue_or_stop, ["negotiate", END])
+    graph.add_conditional_edges("close_round", _continue_or_stop, ["resolve_conflicts", END])
+    graph.add_edge("resolve_conflicts", "negotiate")
     return graph.compile()
 
 
@@ -106,15 +137,14 @@ def _start_proposals(state: NegotiationState) -> list[Send] | str:
 def _start_reviews(state: NegotiationState) -> list[Send] | str:
     if not state["plans"]:
         return "close_round"
-    plan = state["plans"][0]
-    destination = next(d for d in state["options"] if d.id == plan.destination_id)
+    by_id = {d.id: d for d in state["options"]}
     return [
         Send(
             "review",
             ReviewTask(
                 task=task,
-                plan=plan,
-                destination=destination,
+                plans=state["plans"],
+                destinations=[by_id[p.destination_id] for p in state["plans"]],
                 proposals=state["proposals"],
                 round_number=state["round_number"],
             ),
@@ -124,9 +154,24 @@ def _start_reviews(state: NegotiationState) -> list[Send] | str:
 
 
 def _continue_or_stop(state: NegotiationState) -> str:
-    if state["rounds"][-1].consensus or state["round_number"] >= state["max_rounds"]:
+    last = state["rounds"][-1]
+    if last.consensus or state["round_number"] >= state["max_rounds"]:
         return END
-    return "negotiate"
+    if _nothing_can_improve(state, last):
+        return END
+    return "resolve_conflicts"
+
+
+def _nothing_can_improve(state: NegotiationState, last: RoundRecord) -> bool:
+    """From round 2, the main plan is the best that a full search could find.
+
+    If nobody objected to it and there is still no consensus, more rounds would repeat it.
+    """
+    return (
+        bool(state["suggestions"])
+        and not any(r.problem for r in last.reviews)
+        and not _objected(state) & set(last.plans[0].activity_ids)
+    )
 
 
 def share(result: AgentResult) -> SharedProposal:
@@ -153,6 +198,7 @@ def stream_negotiation(
     catalogue: Catalogue,
     tasks: list[AgentTask],
     group_budget: Decimal | None,
+    priorities: Priorities,
     max_rounds: int,
     max_concurrency: int,
 ) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -162,6 +208,7 @@ def stream_negotiation(
     initial: NegotiationState = {
         "tasks": tasks,
         "group_budget": group_budget,
+        "priorities": priorities,
         "max_rounds": max_rounds,
         "proposals": [],
         "reviews": [],
@@ -169,23 +216,20 @@ def stream_negotiation(
     }
     config = {
         "max_concurrency": max_concurrency,
-        # LangGraph's own safety stop. Each round has 3 steps, plus 2 at the start.
-        "recursion_limit": 3 * max_rounds + 5,
+        # LangGraph's own safety stop. Each round has 4 steps, plus 2 at the start.
+        "recursion_limit": 4 * max_rounds + 5,
     }
     graph = build_negotiation_graph(llm, catalogue)
     for update in graph.stream(initial, config=config, stream_mode="updates"):
         yield from update.items()
 
 
-def best_plans(rounds: list[RoundRecord], limit: int = 3) -> list[ScoredPlan]:
-    """The agreed plan alone, or the best different plans when there was no agreement."""
+def best_plans(rounds: list[RoundRecord]) -> list[ScoredPlan]:
+    """The agreed plan alone, or the best plan of up to 3 destinations without agreement."""
     if rounds and rounds[-1].consensus:
         return [rounds[-1].plans[0]]
     objected = {i for record in rounds for r in record.reviews for i in r.objections}
-    unique = {
-        (p.destination_id, frozenset(p.activity_ids)): p for record in rounds for p in record.plans
-    }
-    return rank_plans(list(unique.values()), objected)[:limit]
+    return best_per_destination([p for record in rounds for p in record.plans], objected)
 
 
 def _members(state: NegotiationState) -> Members:

@@ -4,9 +4,10 @@ A multi-agent system that helps a group agree on a trip. Each member is represen
 personal AI agent. The agents negotiate, and Python algorithms check budgets, constraints and
 fairness before the group approves the final itinerary.
 
-> **Status:** Phase 6 of 11 is complete. Every member of a group gets a personal agent with its own
-> memory. The agents negotiate a shared plan in limited rounds with LangGraph, and Python checks and
-> scores every plan. Day-wise itineraries and the web interface are not built yet. See the
+> **Status:** Phase 7 of 11 is complete. Every member of a group gets a personal agent with its own
+> memory. The agents negotiate a shared plan in limited rounds with LangGraph. Python scores every
+> plan, searches for the best compromise, and favours members who lost out on past trips. Day-wise
+> itineraries and the web interface are not built yet. See the
 > [roadmap](docs/ARCHITECTURE.md#7-development-roadmap).
 
 ## Tech stack
@@ -65,3 +66,4 @@ uv run pytest -m live                 # calls the real Gemini API
 - [Phase 4 notes](docs/phases/phase-04-memory.md): embeddings, recall, privacy, and a measured fix
 - [Phase 5 notes](docs/phases/phase-05-parallel-agents.md): LangGraph, parallel agents and rate limits
 - [Phase 6 notes](docs/phases/phase-06-negotiation.md): the negotiation loop, scoring, consensus and privacy
+- [Phase 7 notes](docs/phases/phase-07-fairness.md): conflict resolution, fairness and measured improvements

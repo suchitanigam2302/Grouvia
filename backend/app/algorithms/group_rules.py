@@ -3,6 +3,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
+from app.algorithms.fairness import Priorities, fairness_index, selection_score
 from app.algorithms.proposal_rules import (
     allowed_destinations,
     estimate_cost,
@@ -103,7 +104,9 @@ def find_plan_problems(
     return problems
 
 
-def score_plan(plan: PlanDraft, options: list[Destination], members: Members) -> ScoredPlan:
+def score_plan(
+    plan: PlanDraft, options: list[Destination], members: Members, priorities: Priorities
+) -> ScoredPlan:
     """Score a plan that find_plan_problems has already accepted."""
     destination = next(d for d in options if d.id == plan.destination_id)
     activities: list[Activity] = [a for a in destination.activities if a.id in plan.activity_ids]
@@ -113,12 +116,24 @@ def score_plan(plan: PlanDraft, options: list[Destination], members: Members) ->
         cost_per_person=estimate_cost(destination, activities, trip_days(members)),
         member_scores=scores,
         group_score=group_satisfaction(scores),
+        fairness=fairness_index(scores),
+        selection_score=selection_score(scores, priorities),
     )
 
 
 def rank_plans(plans: list[ScoredPlan], objected: set[str]) -> list[ScoredPlan]:
-    """Fewest objections first, then the highest group score."""
-    return sorted(plans, key=lambda p: (len(set(p.activity_ids) & objected), -p.group_score))
+    """Fewest objections first, then the highest selection score."""
+    return sorted(plans, key=lambda p: (len(set(p.activity_ids) & objected), -p.selection_score))
+
+
+def best_per_destination(
+    plans: list[ScoredPlan], objected: set[str], limit: int = 3
+) -> list[ScoredPlan]:
+    """Different destinations give members a real choice, unlike three similar plans."""
+    best: dict[str, ScoredPlan] = {}
+    for plan in rank_plans(plans, objected):
+        best.setdefault(plan.destination_id, plan)
+    return list(best.values())[:limit]
 
 
 def find_conflicts(members: Members) -> list[Conflict]:

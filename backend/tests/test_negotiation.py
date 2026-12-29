@@ -5,18 +5,28 @@ import pytest
 from sqlalchemy import select
 
 from app.agents.llm import LLMError, get_llm
+from app.agents.plan_review import review_plan
+from app.algorithms import satisfaction
+from app.algorithms.group_rules import score_plan
 from app.catalogue import get_catalogue
 from app.graph.negotiation_graph import best_plans, share, stream_negotiation
 from app.graph.state import AgentResult, AgentTask
-from app.models import AgentProposal, NegotiationRound, Trip
+from app.models import (
+    AgentProposal,
+    GroupMember,
+    ItineraryApproval,
+    ItineraryVersion,
+    NegotiationRound,
+    Trip,
+)
 from app.schemas.group import GroupCreate, GroupMemberAdd
-from app.schemas.plan import PlanDrafts, ReviewDraft
+from app.schemas.plan import PlanDraft, PlanDrafts, ReviewDraft
 from app.schemas.proposal import PersonalProposal, PricedChoice, ProposalDraft
 from app.schemas.trip import BudgetInput, TripCreate
 from app.services.errors import ConflictError
 from app.services.groups import add_member, create_group
 from app.services.memories import remember
-from app.services.negotiation import run_negotiation
+from app.services.negotiation import load_priorities, run_negotiation
 from app.services.preferences import save_preference
 from app.services.trips import create_trip, set_budget
 from tests.helpers import FakeEmbedder, choice, member, pref
@@ -61,13 +71,20 @@ def tasks():
     ]
 
 
-def negotiate(llm, group=None, max_rounds=3):
-    steps = stream_negotiation(llm, CATALOGUE, group or tasks(), None, max_rounds, 3)
+def negotiate(llm, group=None, max_rounds=3, priorities=None):
+    steps = stream_negotiation(
+        llm, CATALOGUE, group or tasks(), None, priorities or {}, max_rounds, 3
+    )
     return [changes["rounds"][0] for step, changes in steps if step == "close_round"]
 
 
 GOOD = plan("hampi-matanga", "hampi-cycling")
 WITH_BOAT = plan("hampi-matanga", "hampi-coracle")
+
+
+@pytest.fixture
+def no_agreement_possible(monkeypatch):
+    monkeypatch.setattr(satisfaction, "MIN_MEMBER_SCORE", 101)
 
 
 def test_stops_as_soon_as_there_is_consensus():
@@ -77,37 +94,71 @@ def test_stops_as_soon_as_there_is_consensus():
     assert best_plans(rounds) == [rounds[0].plans[0]]
 
 
-def test_objection_starts_another_round_with_the_reason_visible_to_the_negotiator():
-    llm = NegotiationLLM([[WITH_BOAT], [GOOD]], objections=["hampi-coracle"])
+def test_objection_starts_another_round_without_that_activity():
+    llm = NegotiationLLM([[WITH_BOAT], [WITH_BOAT]], objections=["hampi-coracle"])
 
     rounds = negotiate(llm)
 
+    # The negotiator repeats its mistake, but the resolver's plan replaces it.
     assert [r.consensus for r in rounds] == [False, True]
     assert rounds[0].reviews[0].objections == ["hampi-coracle"]
-    previous = json.loads(llm.negotiator_prompts[1])["previous_round"]
-    assert previous["reviews"][0]["objections"] == ["hampi-coracle"]
+    assert "hampi-coracle" not in rounds[1].plans[0].activity_ids
+    second_prompt = json.loads(llm.negotiator_prompts[1])
+    assert second_prompt["previous_round"]["reviews"][0]["objections"] == ["hampi-coracle"]
+    assert second_prompt["suggestions"]
+
+
+def test_every_alternative_is_reviewed_not_only_the_main_plan():
+    llm = NegotiationLLM(
+        [[GOOD, plan("udaipur-lake-pichola", destination="udaipur")]],
+        objections=["udaipur-lake-pichola"],
+    )
+
+    rounds = negotiate(llm, max_rounds=1)
+
+    assert rounds[0].reviews[0].objections == ["udaipur-lake-pichola"]
+    assert rounds[0].consensus  # the objection is not about the main plan
 
 
 def test_never_runs_more_than_the_maximum_rounds():
-    llm = NegotiationLLM([[WITH_BOAT]] * 5, objections=["hampi-coracle"])
+    class AlwaysObjecting(NegotiationLLM):
+        """Objects to the first activity of the main plan, whatever it is."""
 
-    rounds = negotiate(llm, max_rounds=3)
+        def generate(self, system, prompt, output_type):
+            if output_type is ReviewDraft:
+                main_plan = json.loads(prompt)["plans"][0]
+                self.objections = [main_plan["activities"][0]["activity_id"]]
+            return super().generate(system, prompt, output_type)
+
+    rounds = negotiate(AlwaysObjecting([[GOOD]] * 5), max_rounds=3)
 
     assert [r.consensus for r in rounds] == [False, False, False]
-    assert len(best_plans(rounds)) == 1  # the same plan three times is one alternative
 
 
-def test_without_agreement_plans_without_objections_come_first():
-    beach_lover = member(pref("activity", "beach", weight=5))
-    group = [*tasks(), AgentTask(user_id=3, context=beach_lover)]  # Hampi has no beach
-    llm = NegotiationLLM([[WITH_BOAT], [GOOD]], objections=["hampi-coracle"])
+def test_stops_early_when_no_better_plan_exists(no_agreement_possible):
+    rounds = negotiate(NegotiationLLM([[GOOD]] * 5), max_rounds=5)
 
-    plans = best_plans(negotiate(llm, group, max_rounds=2))
+    assert [r.consensus for r in rounds] == [False, False]
 
-    assert [p.activity_ids for p in plans] == [
-        list(GOOD["activity_ids"]),
-        list(WITH_BOAT["activity_ids"]),
-    ]
+
+def test_later_rounds_are_never_worse_and_alternatives_differ(no_agreement_possible):
+    rounds = negotiate(NegotiationLLM([[plan("hampi-virupaksha")], [GOOD]]))
+
+    assert rounds[1].plans[0].group_score > rounds[0].plans[0].group_score
+    destinations = [p.destination_id for p in best_plans(rounds)]
+    assert len(destinations) == len(set(destinations)) == 3
+
+
+def test_resolver_continues_when_the_negotiator_fails_in_a_later_round():
+    class FailsLater(NegotiationLLM):
+        def generate(self, system, prompt, output_type):
+            if output_type is PlanDrafts and not self.plans:
+                raise LLMError("Gemini is busy")
+            return super().generate(system, prompt, output_type)
+
+    rounds = negotiate(FailsLater([[WITH_BOAT]], objections=["hampi-coracle"]))
+
+    assert rounds[-1].consensus
 
 
 def test_python_picks_the_best_of_several_plans():
@@ -118,12 +169,13 @@ def test_python_picks_the_best_of_several_plans():
     assert "hampi-cycling" in rounds[0].plans[0].activity_ids
 
 
-def test_invalid_plans_in_every_attempt_do_not_crash_the_negotiation():
+def test_resolver_rescues_a_round_without_valid_plans():
     invented = plan("louvre", destination="paris")
 
-    rounds = negotiate(NegotiationLLM([[invented], [invented], [GOOD]]))
+    rounds = negotiate(NegotiationLLM([[invented]] * 4))
 
-    assert [(len(r.plans), r.consensus) for r in rounds] == [(0, False), (1, True)]
+    assert rounds[0].plans == []
+    assert rounds[1].consensus
 
 
 def test_failed_review_prevents_consensus():
@@ -183,6 +235,57 @@ def saved_trip(db, make_user):
     return asha, trip
 
 
+@pytest.mark.integration
+def test_members_who_lost_out_before_get_priority(db, saved_trip):
+    asha, trip = saved_trip
+    ravi_id = db.scalar(select(GroupMember.user_id).where(GroupMember.user_id != asha.id))
+    assert load_priorities(db, trip.group_id, [asha.id, ravi_id]) == {asha.id: 1, ravi_id: 1}
+
+    def past_trip(year, trip_status, version_status, asha_score, ravi_score):
+        past = Trip(
+            group_id=trip.group_id,
+            title="Past",
+            start_date=date(year, 1, 1),
+            end_date=date(year, 1, 3),
+            status=trip_status,
+        )
+        db.add(past)
+        db.flush()
+        version = ItineraryVersion(
+            trip_id=past.id,
+            version_number=1,
+            status=version_status,
+            group_score=60,
+            total_cost=1,
+        )
+        db.add(version)
+        db.flush()
+        for user_id, score in ((asha.id, asha_score), (ravi_id, ravi_score)):
+            db.add(
+                ItineraryApproval(version_id=version.id, user_id=user_id, satisfaction_score=score)
+            )
+        db.commit()
+
+    past_trip(2025, "finalized", "approved", 40, 80)
+    past_trip(2024, "finalized", "superseded", 100, 0)  # not the approved version
+    past_trip(2023, "failed", "approved", 100, 0)  # the trip never happened
+
+    # Asha was 20 points below the average of 60: 1 + 0.3 x 20/30
+    assert load_priorities(db, trip.group_id, [asha.id, ravi_id]) == {asha.id: 1.2, ravi_id: 1}
+
+
+@pytest.mark.integration
+def test_impossible_trip_reports_what_blocks_it(db, saved_trip):
+    asha, trip = saved_trip
+    set_budget(db, trip.id, asha.id, BudgetInput(amount=100))
+
+    result = run(db, NegotiationLLM([]), trip, asha)
+
+    assert (result.plans, result.consensus) == ([], False)
+    assert [(b.user_id, b.limit) for b in result.blockers] == [(asha.id, "budget")]
+    assert db.scalar(select(Trip.status)) == "failed"
+
+
 def run(db, llm, trip, user):
     return run_negotiation(db, llm, FakeEmbedder(), CATALOGUE, trip.id, user.id, 3, 1)
 
@@ -238,6 +341,35 @@ def test_two_runs_cannot_happen_at_once(db, saved_trip):
 
     with pytest.raises(ConflictError):
         run(db, NegotiationLLM([[GOOD]]), trip, asha)
+
+
+@pytest.mark.live
+def test_live_agent_objects_to_similar_activities_in_every_plan():
+    who = member(pref("activity", "beach")).model_copy(
+        update={"memories": ["The boat cruise in Goa made me seasick."]}
+    )
+    boats = {"goa": "goa-river-cruise", "udaipur": "udaipur-lake-pichola"}
+    destinations = [d for d in CATALOGUE.destinations if d.id in boats]
+    plans = [
+        score_plan(
+            PlanDraft(
+                destination_id=d.id,
+                activity_ids=[
+                    boats[d.id],
+                    next(a.id for a in d.activities if "heritage" in a.tags),
+                ],
+                compromise="",
+            ),
+            destinations,
+            {1: who},
+            {},
+        )
+        for d in destinations
+    ]
+
+    review = review_plan(get_llm(), 1, who, plans, destinations, [], 1)
+
+    assert set(review.objections) == set(boats.values())
 
 
 @pytest.mark.live

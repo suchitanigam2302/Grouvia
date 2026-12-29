@@ -42,13 +42,13 @@ Not every role needs an LLM.
 | **Personal Travel Agent** (one per member) | Yes | That member's preferences, own memories, trip details | Represents one person. Proposes destinations and activities, reviews others' proposals, and says what it can give up. |
 | **Preference Analyzer** | Yes, for free text | Raw preference text | Converts text such as "I can't stand crowds" into structured preferences with a category, weight and hard/flexible flag. |
 | **Group Negotiator** | Yes, to combine proposals | All proposals and conflicts | Runs each round and builds a candidate plan. Python routing decides whether to continue. |
-| **Conflict Resolver** | Partly | Proposals and constraints | Python detects conflicts. The LLM suggests alternatives from the catalogue. |
+| **Conflict Resolver** | No | Options, members, objections | Detects opposite wishes, and searches every valid plan for the best compromises. |
 | **Fairness Evaluator** | No | Candidate plan, preferences, past scores | Calculates individual satisfaction, group satisfaction and fairness. |
 | **Itinerary Planner** | Yes | Agreed activities | Arranges activities into days. |
 | **Budget Optimizer** | No | Itinerary, budgets | Replaces or removes costly items until all budgets are met, losing as little satisfaction as possible. |
 | **Feasibility Checker** | No | Itinerary | Checks time overlaps, travel time, day length and hard constraints. |
 
-The three "No" roles are deterministic graph nodes. In an interview, say so directly:
+The four "No" roles are deterministic graph nodes. In an interview, say so directly:
 arithmetic belongs in code because it must be correct, repeatable and testable.
 
 ### Why personal agents are "logical"
@@ -63,13 +63,13 @@ give eight. No member count is hardcoded, and one agent never receives another's
 flowchart TD
     A["Load trip and members"] --> B["Preference Analyzer"]
     B -->|"one Send per member"| C["Personal Agents propose in parallel"]
-    C --> D["Conflict Resolver"]
-    D --> E["Group Negotiator builds candidate plan"]
+    C --> E["Group Negotiator suggests plans"]
+    D["Conflict Resolver finds the best compromises"] --> E
     E --> F["Fairness Evaluator scores plan"]
     F -->|"one Send per member"| R["Personal Agents review the plan"]
     R -->|"no consensus, rounds left"| D
     R -->|"consensus"| G["Itinerary Planner"]
-    R -->|"no rounds left"| H["Pick best feasible alternatives"]
+    R -->|"no rounds left, or no better plan exists"| H["Pick best feasible alternatives"]
     G --> I["Budget Optimizer"]
     I --> J["Feasibility Checker"]
     J -->|"fixable, retries left"| G
@@ -116,9 +116,9 @@ elsewhere could "pay for" serving peanuts to someone with an allergy.
 **Consensus** needs all of these: no hard constraint broken, every member at 50 or more, group
 satisfaction at 65 or more, and no activity that an agent objected to because of a bad memory.
 
-**Fairness across trips.** A member who scored below the group average on past trips gets a
-priority multiplier between 1.0 and 1.3 when choosing between plans. It affects plan selection
-only; reported satisfaction scores stay unmodified.
+**Fairness across trips.** A member who scored below the group average on the last 3 finalized trips
+gets a priority between 1.0 and 1.3. Their dissatisfaction then counts more when plans are ranked. It
+affects ranking only; reported satisfaction scores and the consensus limits stay unmodified.
 
 ## 4. Memory
 
@@ -206,8 +206,8 @@ erDiagram
 | 4 | Persistent memory with pgvector and isolation tests | Done |
 | 5 | Parallel personal agents for any number of members | Done |
 | 6 | LangGraph negotiation loop, individual and group scores | Done |
-| 7 | Conflict resolution, fairness across trips, better alternatives | Next |
-| 8 | Itinerary generation, budget optimizing, feasibility checks | |
+| 7 | Conflict resolution, fairness across trips, better alternatives | Done |
+| 8 | Itinerary generation, budget optimizing, feasibility checks | Next |
 | 9 | FastAPI endpoints and login | |
 | 10 | React frontend and approval workflow | |
 | 11 | End-to-end tests, evaluation, documentation, deployment | |

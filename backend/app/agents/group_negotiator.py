@@ -4,6 +4,7 @@ import json
 from decimal import Decimal
 
 from app.agents.llm import StructuredLLM
+from app.algorithms.fairness import Priorities
 from app.algorithms.group_rules import (
     Members,
     activity_hours_limit,
@@ -33,6 +34,8 @@ Rules:
   loves beaches and one who dislikes crowds.
 - If there was a previous round, improve on its plan: replace activities with objections,
   consider requests, and use what members give up.
+- suggestions are strong plans found by a search. Use one, or improve it with members' requests.
+- priority_members were less satisfied on past trips. Favour them when plans are otherwise equal.
 - In compromise, explain the balance without naming or numbering members.
 """
 
@@ -45,9 +48,20 @@ def suggest_plans(
     proposals: list[SharedProposal],
     conflicts: list[Conflict],
     previous: RoundRecord | None,
+    suggestions: list[ScoredPlan],
+    priorities: Priorities,
 ) -> list[ScoredPlan]:
     """Return valid, scored plans. The list is empty if the LLM never followed the rules."""
-    base_prompt = _build_prompt(options, members, group_budget, proposals, conflicts, previous)
+    base_prompt = _build_prompt(
+        options,
+        members,
+        group_budget,
+        proposals,
+        conflicts,
+        previous,
+        suggestions,
+        priorities,
+    )
     prompt = base_prompt
     valid: list[ScoredPlan] = []
     for _ in range(MAX_ATTEMPTS):
@@ -58,7 +72,7 @@ def suggest_plans(
             if plan_problems:
                 problems += plan_problems
             else:
-                valid.append(score_plan(plan, options, members))
+                valid.append(score_plan(plan, options, members, priorities))
         if valid:
             break  # one valid plan is enough to continue
         prompt = (
@@ -75,6 +89,8 @@ def _build_prompt(
     proposals: list[SharedProposal],
     conflicts: list[Conflict],
     previous: RoundRecord | None,
+    suggestions: list[ScoredPlan],
+    priorities: Priorities,
 ) -> str:
     # The LLM sees "member_1", never a real name or database ID.
     label = {user_id: f"member_{n}" for n, user_id in enumerate(members, start=1)}
@@ -124,6 +140,18 @@ def _build_prompt(
     }
     if previous is not None:
         data["previous_round"] = _describe_round(previous, label)
+    if suggestions:
+        data["suggestions"] = [
+            {
+                "destination_id": s.destination_id,
+                "activity_ids": s.activity_ids,
+                "group_score": s.group_score,
+            }
+            for s in suggestions
+        ]
+    favoured = [label[i] for i, priority in priorities.items() if priority > 1]
+    if favoured:
+        data["priority_members"] = favoured
     return json.dumps(data)
 
 

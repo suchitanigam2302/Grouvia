@@ -7,17 +7,29 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.agents.llm import Embedder, StructuredLLM
+from app.algorithms.fairness import Priorities, priorities_from_history
 from app.catalogue import Catalogue
 from app.graph.negotiation_graph import best_plans, stream_negotiation
 from app.graph.state import AgentTask
-from app.models import AgentProfile, AgentProposal, NegotiationRound, Trip, TripConstraint
+from app.models import (
+    AgentProfile,
+    AgentProposal,
+    ItineraryApproval,
+    ItineraryVersion,
+    NegotiationRound,
+    Trip,
+    TripConstraint,
+)
+from app.models.itinerary import VersionStatus
 from app.models.negotiation import RoundStatus
 from app.models.trip import ConstraintType, TripStatus
-from app.schemas.plan import Conflict, RoundRecord, ScoredPlan, SharedProposal
+from app.schemas.plan import Blocker, Conflict, RoundRecord, ScoredPlan, SharedProposal
 from app.services.errors import ConflictError
 from app.services.groups import list_members
 from app.services.memories import add_memories
 from app.services.trips import build_member_context, get_trip
+
+HISTORY_TRIPS = 3  # older trips no longer affect priorities
 
 
 def prepare_agent_tasks(
@@ -50,12 +62,39 @@ def prepare_agent_tasks(
     return tasks
 
 
+def load_priorities(db: Session, group_id: int, user_ids: list[int]) -> Priorities:
+    """Look at the group's latest finalized trips and favour members who lost out."""
+    recent_trips = (
+        select(Trip.id)
+        .where(Trip.group_id == group_id, Trip.status == TripStatus.FINALIZED)
+        .order_by(Trip.start_date.desc(), Trip.id.desc())
+        .limit(HISTORY_TRIPS)
+    )
+    rows = db.execute(
+        select(
+            ItineraryVersion.trip_id,
+            ItineraryApproval.user_id,
+            ItineraryApproval.satisfaction_score,
+        )
+        .join(ItineraryVersion, ItineraryApproval.version_id == ItineraryVersion.id)
+        .where(
+            ItineraryVersion.trip_id.in_(recent_trips),
+            ItineraryVersion.status == VersionStatus.APPROVED,
+        )
+    )
+    past_trips: dict[int, dict[int, float]] = {}
+    for trip_id, user_id, score in rows:
+        past_trips.setdefault(trip_id, {})[user_id] = float(score)
+    return priorities_from_history(user_ids, list(past_trips.values()))
+
+
 class NegotiationResult(BaseModel):
     """plans holds the agreed plan, or the best alternatives when consensus is false."""
 
     consensus: bool
     plans: list[ScoredPlan]
     conflicts: list[Conflict]
+    blockers: list[Blocker]  # filled only when no destination suits everyone
 
 
 def run_negotiation(
@@ -70,11 +109,21 @@ def run_negotiation(
 ) -> NegotiationResult:
     """Negotiate one trip and save every round as soon as it ends."""
     tasks = prepare_agent_tasks(db, embedder, catalogue, trip_id, requester_id)
-    group_budget = get_trip(db, trip_id, requester_id).group_budget
+    trip = get_trip(db, trip_id, requester_id)
+    group_budget = trip.group_budget
+    priorities = load_priorities(db, trip.group_id, [t.user_id for t in tasks])
     _claim_trip(db, trip_id)
     try:
         return _run_and_save(
-            db, llm, catalogue, trip_id, tasks, group_budget, max_rounds, max_concurrency
+            db,
+            llm,
+            catalogue,
+            trip_id,
+            tasks,
+            group_budget,
+            priorities,
+            max_rounds,
+            max_concurrency,
         )
     except Exception:
         # Never leave a trip stuck in "negotiating". The error itself is passed on.
@@ -98,6 +147,7 @@ def _run_and_save(
     trip_id: int,
     tasks: list[AgentTask],
     group_budget: Decimal | None,
+    priorities: Priorities,
     max_rounds: int,
     max_concurrency: int,
 ) -> NegotiationResult:
@@ -114,14 +164,17 @@ def _run_and_save(
     )
 
     conflicts: list[Conflict] = []
+    blockers: list[Blocker] = []
     proposals: dict[int, SharedProposal] = {}
     records: list[RoundRecord] = []
     row = _open_round(db, trip_id, run_number, 1)
 
-    steps = stream_negotiation(llm, catalogue, tasks, group_budget, max_rounds, max_concurrency)
+    steps = stream_negotiation(
+        llm, catalogue, tasks, group_budget, priorities, max_rounds, max_concurrency
+    )
     for step, changes in steps:
         if step == "find_options":
-            conflicts = changes["conflicts"]
+            conflicts, blockers = changes["conflicts"], changes["blockers"]
             row.conflicts = [c.model_dump() for c in conflicts]
             db.commit()
         elif step == "propose":
@@ -139,7 +192,10 @@ def _run_and_save(
     # Phase 8 will create the itinerary here and ask for approval.
     _set_trip_status(db, trip_id, TripStatus.PLANNING if plans else TripStatus.FAILED)
     return NegotiationResult(
-        consensus=bool(records) and records[-1].consensus, plans=plans, conflicts=conflicts
+        consensus=bool(records) and records[-1].consensus,
+        plans=plans,
+        conflicts=conflicts,
+        blockers=blockers,
     )
 
 

@@ -6,8 +6,16 @@ from typing import Annotated, TypedDict
 
 from pydantic import BaseModel
 
+from app.algorithms.fairness import Priorities
 from app.catalogue import Destination
-from app.schemas.plan import Conflict, MemberReview, RoundRecord, ScoredPlan, SharedProposal
+from app.schemas.plan import (
+    Blocker,
+    Conflict,
+    MemberReview,
+    RoundRecord,
+    ScoredPlan,
+    SharedProposal,
+)
 from app.schemas.proposal import PersonalProposal
 from app.schemas.trip import MemberContext
 
@@ -38,8 +46,8 @@ class ReviewTask(BaseModel):
     """What one personal agent receives when it reviews a plan."""
 
     task: AgentTask
-    plan: ScoredPlan
-    destination: Destination
+    plans: list[ScoredPlan]
+    destinations: list[Destination]  # one for each plan
     proposals: list[SharedProposal]
     round_number: int
 
@@ -49,11 +57,14 @@ class NegotiationState(TypedDict, total=False):
     tasks: list[AgentTask]
     group_budget: Decimal | None
     max_rounds: int
+    priorities: Priorities
     # Calculated once
     options: list[Destination]
     conflicts: list[Conflict]
+    blockers: list[Blocker]
     # Changes every round
     round_number: int
+    suggestions: list[ScoredPlan]
     plans: list[ScoredPlan]
     # Written by parallel agents or added to in every round
     proposals: Annotated[list[SharedProposal], operator.add]

@@ -92,6 +92,8 @@ def test_plans_with_objections_rank_last():
             cost_per_person=1,
             member_scores=[],
             group_score=group_score,
+            fairness=1,
+            selection_score=group_score,
         )
 
     ranked = rank_plans([scored("a", 90), scored("b", 60), scored("c", 70)], {"a"})

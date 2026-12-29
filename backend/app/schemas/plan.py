@@ -33,6 +33,8 @@ class ScoredPlan(PlanDraft):
     cost_per_person: Decimal
     member_scores: list[MemberScore]
     group_score: float
+    fairness: float  # 1 = everyone equally satisfied
+    selection_score: float  # group score after priorities, used only for ranking
 
 
 class SharedActivity(BaseModel):
@@ -55,7 +57,7 @@ class SharedProposal(BaseModel):
 
 class MemoryObjection(BaseModel):
     memory: str = Field(description="The bad experience, copied exactly from the member data")
-    activity_id: str = Field(description="The activity in the plan that resembles it")
+    activity_id: str = Field(description="The activity in a plan that resembles it")
 
 
 class ReviewDraft(BaseModel):
@@ -88,8 +90,15 @@ class Conflict(BaseModel):
     unwanted_by: list[int]
 
 
+class Blocker(BaseModel):
+    """One limit that leaves the group without options. user_id is None for the group budget."""
+
+    user_id: int | None
+    limit: str
+
+
 class RoundRecord(BaseModel):
-    """Shared: everything that happened in one round. The first plan is the chosen one."""
+    """Shared: everything that happened in one round. The first plan is the main one."""
 
     round_number: int
     plans: list[ScoredPlan]

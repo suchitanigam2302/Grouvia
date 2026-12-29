@@ -2,8 +2,10 @@
 
 From the backend folder:
     uv run python -m scripts.demo_negotiation
+    uv run python -m scripts.demo_negotiation --lost-out Kabir
 """
 
+import argparse
 import sys
 from datetime import date
 
@@ -42,6 +44,9 @@ MEMBERS = {
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--lost-out", choices=MEMBERS, help="was unhappy on past trips")
+    lost_out = parser.parse_args().lost_out
     settings, catalogue = get_settings(), get_catalogue()
     names = list(MEMBERS)
     places = {d.id: d.name for d in catalogue.destinations}
@@ -67,14 +72,17 @@ def main() -> None:
         print(f"  {places[plan.destination_id]}, ₹{plan.cost_per_person:,} per person")
         print(f"    {', '.join(activities[i] for i in plan.activity_ids)}")
         scores = ", ".join(f"{names[s.user_id]} {s.satisfaction:.0f}" for s in plan.member_scores)
-        print(f"    Group score {plan.group_score:.0f} ({scores})")
+        print(f"    Group score {plan.group_score:.0f}, fairness {plan.fairness:.2f} ({scores})")
 
+    if lost_out:
+        print(f"{lost_out} lost out on past trips and gets priority 1.3")
     rounds = []
     for step, changes in stream_negotiation(
         get_llm(),
         catalogue,
         tasks,
         None,
+        {names.index(lost_out): 1.3} if lost_out else {},
         settings.max_negotiation_rounds,
         settings.max_parallel_agents,
     ):
@@ -93,6 +101,8 @@ def main() -> None:
             print(f"\nRound {changes['round_number']}: the negotiator suggests")
             for plan in changes["plans"][:1]:
                 show(plan)
+            others = [f"{places[p.destination_id]} ({p.group_score:.0f})" for p in changes["plans"]]
+            print(f"  Also considered: {', '.join(others[1:]) or 'nothing else'}")
         elif step == "review":
             for r in changes["reviews"]:
                 parts = [
@@ -105,6 +115,10 @@ def main() -> None:
                     if ids
                 ]
                 print(f"  {names[r.user_id]}'s agent: {r.problem or '; '.join(parts) or 'agrees'}")
+        elif step == "resolve_conflicts":
+            top = changes["suggestions"][:1]
+            print("\nConflict resolver: checked every plan. Best possible group score:", end=" ")
+            print(f"{top[0].group_score:.0f}" if top else "none")
         elif step == "close_round":
             rounds += changes["rounds"]
             print("  Consensus!" if rounds[-1].consensus else "  No consensus")
