@@ -211,8 +211,8 @@ erDiagram
 | 7 | Conflict resolution, fairness across trips, better alternatives | Done |
 | 8 | Itinerary generation, budget optimizing, feasibility checks | Done |
 | 9 | FastAPI endpoints, login, background negotiation, approvals | Done |
-| 10 | React frontend | Next |
-| 11 | End-to-end tests, evaluation, documentation, deployment | |
+| 10 | React frontend | Done |
+| 11 | End-to-end tests, evaluation, documentation, deployment | Next |
 
 ## 8. Folder structure
 
@@ -240,6 +240,14 @@ Grouvia/
 │   ├── pyproject.toml
 │   └── uv.lock
 ├── frontend/                # React + Vite                    (Phase 10)
+│   └── src/
+│       ├── api/             # the only code that calls the API
+│       ├── context/         # logged-in user, catalogue names
+│       ├── hooks/           # loading, actions, polling
+│       ├── components/      # parts used by several pages
+│       ├── lib/             # formatting
+│       ├── pages/           # one file per page
+│       └── test/            # page tests with a fake API
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   └── phases/              # learning notes for each phase

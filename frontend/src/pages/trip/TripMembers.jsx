@@ -1,0 +1,124 @@
+import { useNavigate } from 'react-router-dom'
+
+import { api } from '../../api/client'
+import { Loading, Problem } from '../../components/Feedback'
+import { PreferenceChips } from '../../components/PreferenceChips'
+import { PreferenceEditor } from '../../components/PreferenceEditor'
+import { useAction } from '../../hooks/useAction'
+import { useApi } from '../../hooks/useApi'
+import { listNames, words } from '../../lib/format'
+import { useTrip } from './TripLayout'
+
+export function TripMembers() {
+  const { trip, status, members, refresh } = useTrip()
+  const locked = status === 'negotiating' || status === 'finalized'
+
+  return (
+    <>
+      <section>
+        <h2>The group</h2>
+        <ul className="member-grid">
+          {members.map((m) => (
+            <li key={m.user_id}>
+              <h3>{m.name}</h3>
+              <p className={m.has_budget ? 'muted' : 'waiting'}>
+                {m.has_budget ? 'Budget set' : 'No budget yet'}
+              </p>
+              {m.preferences.length > 0 ? (
+                <PreferenceChips preferences={m.preferences} />
+              ) : (
+                <p className="waiting">No preferences yet</p>
+              )}
+              {m.check_yourself.length > 0 && (
+                <p className="notice">
+                  Please check this yourselves, the app has no data for it:{' '}
+                  {m.check_yourself.map(words).join(', ')}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+        {!locked && <StartNegotiation />}
+      </section>
+      {!locked && (
+        <section>
+          <h2>Your budget</h2>
+          <p className="muted">
+            For the whole trip. The group sees that you set one, but not the amount. The lowest
+            budget limits the plan, so others may guess it.
+          </p>
+          <Budget tripId={trip.id} onSaved={refresh} />
+        </section>
+      )}
+      {!locked && (
+        <section>
+          <h2>Your wishes for this trip only</h2>
+          <p className="muted">These add to your profile and replace it where they differ.</p>
+          <PreferenceEditor tripId={trip.id} onChange={refresh} />
+        </section>
+      )}
+    </>
+  )
+}
+
+function StartNegotiation() {
+  const { trip, status, members, negotiation, refresh } = useTrip()
+  const navigate = useNavigate()
+  const start = useAction(async () => {
+    await api.post(`/trips/${trip.id}/negotiation`)
+    await refresh()
+    navigate(`/trips/${trip.id}/negotiation`)
+  })
+  const missing = members.filter((m) => !m.has_budget).map((m) => m.name)
+
+  return (
+    <div className="next-step">
+      {missing.length > 0 && <p>Waiting for a budget from {listNames(missing)}.</p>}
+      {status === 'awaiting_approval' && (
+        <p>There is already an itinerary. A new negotiation replaces it.</p>
+      )}
+      <Problem error={start.error} />
+      <button type="button" onClick={start.run} disabled={start.busy || missing.length > 0}>
+        {negotiation.run_number ? 'Negotiate again' : 'Start negotiation'}
+      </button>
+    </div>
+  )
+}
+
+function Budget({ tripId, onSaved }) {
+  const { data, error, loading, reload } = useApi(`/trips/${tripId}/budget`)
+  const save = useAction(async (form) => {
+    await api.put(`/trips/${tripId}/budget`, { amount: form.get('amount') })
+    await Promise.all([reload(), onSaved()])
+  })
+  if (loading) return <Loading />
+
+  return (
+    <>
+      <Problem error={error ?? save.error} />
+      <form
+        className="inline-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save.run(new FormData(event.currentTarget))
+        }}
+      >
+        <label>
+          Amount in ₹
+          <input
+            name="amount"
+            type="number"
+            min="1"
+            step="any"
+            inputMode="decimal"
+            defaultValue={data ? Number(data.amount) : ''}
+            required
+          />
+        </label>
+        <button type="submit" disabled={save.busy}>
+          {data ? 'Update budget' : 'Save budget'}
+        </button>
+      </form>
+    </>
+  )
+}
