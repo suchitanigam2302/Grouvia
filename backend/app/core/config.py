@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5433
 
+    # Optional, so the database and most tests work without a key.
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+
     @property
     def database_url(self) -> URL:
         # URL.create escapes special characters in the password for us.

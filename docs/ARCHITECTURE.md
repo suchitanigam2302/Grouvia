@@ -197,8 +197,8 @@ erDiagram
 |---|---|---|
 | 1 | Architecture, project setup, database container, health checks | Done |
 | 2 | Tables, migrations, user and group services | Done |
-| 3 | Preference collection, destination catalogue, one Personal Travel Agent with structured output | Next |
-| 4 | Persistent memory with pgvector and isolation tests | |
+| 3 | Preference collection, destination catalogue, one Personal Travel Agent with structured output | Done |
+| 4 | Persistent memory with pgvector and isolation tests | Next |
 | 5 | Parallel personal agents for any number of members | |
 | 6 | LangGraph negotiation loop with limited rounds | |
 | 7 | Scoring, conflict resolution and fairness algorithms | |
@@ -222,11 +222,13 @@ Grouvia/
 │   │   ├── models/          # SQLAlchemy tables               (Phase 2)
 │   │   ├── schemas/         # Pydantic input/output shapes    (Phase 2)
 │   │   ├── services/        # business logic, memory          (Phase 2, 4)
+│   │   ├── catalogue.py     # loads the destination catalogue (Phase 3)
 │   │   ├── agents/          # LLM roles, prompts, client      (Phase 3)
 │   │   ├── data/            # destination catalogue           (Phase 3)
 │   │   ├── graph/           # LangGraph state, nodes, routes  (Phase 5, 6)
-│   │   └── algorithms/      # scoring, fairness, budget       (Phase 7, 8)
+│   │   └── algorithms/      # rules, scoring, fairness        (Phase 3, 7, 8)
 │   ├── migrations/          # Alembic                         (Phase 2)
+│   ├── scripts/             # command-line demos              (Phase 3)
 │   ├── tests/
 │   ├── pyproject.toml
 │   └── uv.lock

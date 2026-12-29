@@ -81,7 +81,7 @@ From `backend`, with the database running:
 ```powershell
 uv sync
 uv run alembic upgrade head      # create the tables
-uv run pytest                    # expected: 33 passed
+uv run pytest                    # expected: every test passes
 ```
 
 Look at the tables, from the repository root:

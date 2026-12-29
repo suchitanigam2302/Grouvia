@@ -25,7 +25,7 @@ def create_group(db: Session, owner_id: int, data: GroupCreate) -> Group:
 
 def add_member(db: Session, group_id: int, requester_id: int, data: GroupMemberAdd) -> GroupMember:
     """Add a registered user to a group. Only the group owner may do this."""
-    if _get_membership(db, group_id, requester_id).role is not GroupRole.OWNER:
+    if require_membership(db, group_id, requester_id).role is not GroupRole.OWNER:
         raise PermissionDeniedError("Only the group owner can add members")
 
     user = db.scalar(select(User).where(User.email == data.email))
@@ -46,7 +46,7 @@ def add_member(db: Session, group_id: int, requester_id: int, data: GroupMemberA
 
 def list_members(db: Session, group_id: int, requester_id: int) -> list[GroupMember]:
     """List a group's members. Only members may see the list."""
-    _get_membership(db, group_id, requester_id)
+    require_membership(db, group_id, requester_id)
     query = (
         select(GroupMember)
         .where(GroupMember.group_id == group_id)
@@ -62,7 +62,8 @@ def list_groups(db: Session, user_id: int) -> list[Group]:
     return list(db.scalars(query))
 
 
-def _get_membership(db: Session, group_id: int, user_id: int) -> GroupMember:
+def require_membership(db: Session, group_id: int, user_id: int) -> GroupMember:
+    """Return the user's membership, or fail if they are not in the group."""
     membership = db.scalar(
         select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id == user_id)
     )

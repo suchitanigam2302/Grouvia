@@ -1,0 +1,173 @@
+{
+  "currency": "INR",
+  "note": "Approximate per-person estimates for a student project, not live prices. Stay assumes a shared room. Travel from home is not included.",
+  "destinations": [
+    {
+      "id": "goa",
+      "name": "Goa",
+      "state": "Goa",
+      "description": "Beaches, water sports, nightlife and Portuguese heritage.",
+      "latitude": 15.4909,
+      "longitude": 73.8278,
+      "best_months": [11, 12, 1, 2],
+      "stay_per_night": 1800,
+      "food_per_day": 900,
+      "food_options": ["vegetarian", "vegan", "halal", "seafood", "non_vegetarian", "street_food"],
+      "activities": [
+        {"id": "goa-baga-beach", "name": "Baga Beach", "tags": ["beach", "nightlife", "crowded"], "cost": 0, "duration_hours": 3, "open_from": "08:00", "open_until": "22:00", "latitude": 15.5553, "longitude": 73.7517},
+        {"id": "goa-palolem-beach", "name": "Palolem Beach", "tags": ["beach", "relaxation", "nature", "photography"], "cost": 0, "duration_hours": 4, "open_from": "07:00", "open_until": "19:00", "latitude": 15.01, "longitude": 74.0232},
+        {"id": "goa-scuba", "name": "Scuba diving trip", "tags": ["water_sports", "adventure", "strenuous"], "cost": 3500, "duration_hours": 5, "open_from": "08:00", "open_until": "15:00", "latitude": 15.3525, "longitude": 73.778},
+        {"id": "goa-old-goa", "name": "Old Goa churches walk", "tags": ["heritage", "art_culture", "photography"], "cost": 200, "duration_hours": 3, "open_from": "09:00", "open_until": "18:00", "latitude": 15.5009, "longitude": 73.9116},
+        {"id": "goa-dudhsagar", "name": "Dudhsagar Falls jeep trip", "tags": ["nature", "adventure", "photography"], "cost": 1800, "duration_hours": 6, "open_from": "07:00", "open_until": "16:00", "latitude": 15.3144, "longitude": 74.3143},
+        {"id": "goa-spice-farm", "name": "Spice plantation tour with lunch", "tags": ["nature", "local_food", "relaxation"], "cost": 700, "duration_hours": 3, "open_from": "09:00", "open_until": "16:00", "latitude": 15.4027, "longitude": 74.0236},
+        {"id": "goa-river-cruise", "name": "Mandovi sunset cruise", "tags": ["relaxation", "nightlife", "crowded"], "cost": 500, "duration_hours": 2, "open_from": "17:00", "open_until": "21:00", "latitude": 15.501, "longitude": 73.83}
+      ]
+    },
+    {
+      "id": "manali",
+      "name": "Manali",
+      "state": "Himachal Pradesh",
+      "description": "Himalayan valley town for mountains and adventure.",
+      "latitude": 32.2432,
+      "longitude": 77.1892,
+      "best_months": [3, 4, 5, 6, 10, 12, 1],
+      "stay_per_night": 1600,
+      "food_per_day": 800,
+      "food_options": ["vegetarian", "vegan", "non_vegetarian", "street_food"],
+      "activities": [
+        {"id": "manali-solang", "name": "Solang Valley paragliding", "tags": ["adventure", "nature", "photography"], "cost": 3000, "duration_hours": 4, "open_from": "09:00", "open_until": "17:00", "latitude": 32.3166, "longitude": 77.157},
+        {"id": "manali-hampta-day", "name": "Hampta valley day trek", "tags": ["trekking", "nature", "strenuous", "high_altitude"], "cost": 1500, "duration_hours": 7, "open_from": "07:00", "open_until": "17:00", "latitude": 32.27, "longitude": 77.25},
+        {"id": "manali-hadimba", "name": "Hadimba Temple", "tags": ["spiritual", "heritage", "nature"], "cost": 50, "duration_hours": 1.5, "open_from": "08:00", "open_until": "18:00", "latitude": 32.2483, "longitude": 77.1805},
+        {"id": "manali-old-manali", "name": "Old Manali cafes and market", "tags": ["local_food", "shopping", "relaxation"], "cost": 600, "duration_hours": 3, "open_from": "10:00", "open_until": "21:00", "latitude": 32.255, "longitude": 77.175},
+        {"id": "manali-rafting", "name": "Beas River rafting", "tags": ["water_sports", "adventure"], "cost": 1200, "duration_hours": 2.5, "open_from": "09:00", "open_until": "16:00", "latitude": 31.98, "longitude": 77.13},
+        {"id": "manali-jogini", "name": "Jogini Falls walk", "tags": ["trekking", "nature", "photography"], "cost": 0, "duration_hours": 3, "open_from": "08:00", "open_until": "17:00", "latitude": 32.272, "longitude": 77.187},
+        {"id": "manali-vashisht", "name": "Vashisht hot springs", "tags": ["relaxation", "spiritual"], "cost": 50, "duration_hours": 1.5, "open_from": "07:00", "open_until": "20:00", "latitude": 32.265, "longitude": 77.187}
+      ]
+    },
+    {
+      "id": "jaipur",
+      "name": "Jaipur",
+      "state": "Rajasthan",
+      "description": "The Pink City: forts, palaces, bazaars and Rajasthani food.",
+      "latitude": 26.9124,
+      "longitude": 75.7873,
+      "best_months": [10, 11, 12, 1, 2, 3],
+      "stay_per_night": 1500,
+      "food_per_day": 700,
+      "food_options": ["vegetarian", "vegan", "jain", "halal", "non_vegetarian", "street_food"],
+      "activities": [
+        {"id": "jaipur-amber-fort", "name": "Amber Fort", "tags": ["heritage", "photography", "crowded"], "cost": 300, "duration_hours": 3, "open_from": "08:00", "open_until": "17:30", "latitude": 26.9855, "longitude": 75.8513},
+        {"id": "jaipur-city-palace", "name": "City Palace and Jantar Mantar", "tags": ["heritage", "art_culture"], "cost": 600, "duration_hours": 3, "open_from": "09:30", "open_until": "17:00", "latitude": 26.9258, "longitude": 75.8237},
+        {"id": "jaipur-nahargarh", "name": "Nahargarh Fort sunset", "tags": ["heritage", "photography", "nature"], "cost": 200, "duration_hours": 2, "open_from": "10:00", "open_until": "19:00", "latitude": 26.9373, "longitude": 75.8155},
+        {"id": "jaipur-johari-bazaar", "name": "Johari Bazaar shopping", "tags": ["shopping", "crowded"], "cost": 500, "duration_hours": 2.5, "open_from": "11:00", "open_until": "20:30", "latitude": 26.9196, "longitude": 75.8267},
+        {"id": "jaipur-food-walk", "name": "Old city food walk", "tags": ["local_food", "crowded"], "cost": 800, "duration_hours": 3, "open_from": "17:00", "open_until": "21:30", "latitude": 26.922, "longitude": 75.822},
+        {"id": "jaipur-block-print", "name": "Block printing workshop", "tags": ["art_culture", "relaxation"], "cost": 1200, "duration_hours": 3, "open_from": "10:00", "open_until": "17:00", "latitude": 26.988, "longitude": 75.859},
+        {"id": "jaipur-jhalana", "name": "Jhalana leopard safari", "tags": ["wildlife", "nature", "adventure"], "cost": 1800, "duration_hours": 3, "open_from": "06:00", "open_until": "18:00", "latitude": 26.865, "longitude": 75.827}
+      ]
+    },
+    {
+      "id": "kerala",
+      "name": "Munnar and Alleppey",
+      "state": "Kerala",
+      "description": "Tea hills and quiet backwaters.",
+      "latitude": 9.4981,
+      "longitude": 76.3388,
+      "best_months": [9, 10, 11, 12, 1, 2, 3],
+      "stay_per_night": 1900,
+      "food_per_day": 800,
+      "food_options": ["vegetarian", "vegan", "halal", "seafood", "non_vegetarian"],
+      "activities": [
+        {"id": "kerala-houseboat", "name": "Alleppey backwater day cruise", "tags": ["relaxation", "nature", "photography"], "cost": 2500, "duration_hours": 5, "open_from": "10:00", "open_until": "17:00", "latitude": 9.4981, "longitude": 76.3388},
+        {"id": "kerala-tea-estate", "name": "Munnar tea estate and museum", "tags": ["nature", "relaxation"], "cost": 300, "duration_hours": 3, "open_from": "09:00", "open_until": "16:00", "latitude": 10.0889, "longitude": 77.0595},
+        {"id": "kerala-eravikulam", "name": "Eravikulam National Park", "tags": ["wildlife", "nature", "photography"], "cost": 500, "duration_hours": 3, "open_from": "08:00", "open_until": "16:00", "latitude": 10.15, "longitude": 77.06},
+        {"id": "kerala-lakshmi-hills", "name": "Lakshmi Hills trek", "tags": ["trekking", "nature", "strenuous"], "cost": 900, "duration_hours": 5, "open_from": "06:00", "open_until": "14:00", "latitude": 10.07, "longitude": 77.03},
+        {"id": "kerala-ayurveda", "name": "Ayurvedic massage", "tags": ["relaxation"], "cost": 1800, "duration_hours": 2, "open_from": "09:00", "open_until": "19:00", "latitude": 9.5, "longitude": 76.34},
+        {"id": "kerala-kathakali", "name": "Kathakali performance", "tags": ["art_culture", "heritage"], "cost": 400, "duration_hours": 2, "open_from": "17:00", "open_until": "20:00", "latitude": 10.08, "longitude": 77.06},
+        {"id": "kerala-marari-beach", "name": "Marari Beach", "tags": ["beach", "relaxation"], "cost": 0, "duration_hours": 3, "open_from": "07:00", "open_until": "19:00", "latitude": 9.601, "longitude": 76.298}
+      ]
+    },
+    {
+      "id": "rishikesh",
+      "name": "Rishikesh",
+      "state": "Uttarakhand",
+      "description": "Yoga, the Ganges and river adventure. Food in town is vegetarian.",
+      "latitude": 30.0869,
+      "longitude": 78.2676,
+      "best_months": [9, 10, 11, 2, 3, 4, 5],
+      "stay_per_night": 1200,
+      "food_per_day": 600,
+      "food_options": ["vegetarian", "vegan", "jain", "street_food"],
+      "activities": [
+        {"id": "rishikesh-rafting", "name": "Ganges white-water rafting", "tags": ["water_sports", "adventure"], "cost": 1200, "duration_hours": 3, "open_from": "09:00", "open_until": "16:00", "latitude": 30.13, "longitude": 78.33},
+        {"id": "rishikesh-bungee", "name": "Bungee jumping", "tags": ["adventure"], "cost": 4000, "duration_hours": 3, "open_from": "09:30", "open_until": "16:00", "latitude": 30.03, "longitude": 78.4},
+        {"id": "rishikesh-aarti", "name": "Evening Ganga Aarti", "tags": ["spiritual", "art_culture", "crowded"], "cost": 0, "duration_hours": 1.5, "open_from": "17:30", "open_until": "19:30", "latitude": 30.076, "longitude": 78.29},
+        {"id": "rishikesh-yoga", "name": "Yoga and meditation class", "tags": ["relaxation", "spiritual"], "cost": 500, "duration_hours": 2, "open_from": "06:00", "open_until": "18:00", "latitude": 30.124, "longitude": 78.313},
+        {"id": "rishikesh-kunjapuri", "name": "Kunjapuri sunrise trek", "tags": ["trekking", "nature", "spiritual", "photography"], "cost": 900, "duration_hours": 5, "open_from": "04:30", "open_until": "12:00", "latitude": 30.18, "longitude": 78.3},
+        {"id": "rishikesh-beatles-ashram", "name": "Beatles Ashram", "tags": ["heritage", "art_culture", "photography"], "cost": 200, "duration_hours": 2, "open_from": "10:00", "open_until": "16:00", "latitude": 30.111, "longitude": 78.312},
+        {"id": "rishikesh-cafes", "name": "Riverside cafe hopping", "tags": ["local_food", "relaxation"], "cost": 500, "duration_hours": 2, "open_from": "09:00", "open_until": "21:00", "latitude": 30.126, "longitude": 78.323}
+      ]
+    },
+    {
+      "id": "udaipur",
+      "name": "Udaipur",
+      "state": "Rajasthan",
+      "description": "Lakes, palaces and a relaxed old city.",
+      "latitude": 24.5854,
+      "longitude": 73.7125,
+      "best_months": [9, 10, 11, 12, 1, 2, 3],
+      "stay_per_night": 1700,
+      "food_per_day": 750,
+      "food_options": ["vegetarian", "vegan", "jain", "halal", "non_vegetarian", "street_food"],
+      "activities": [
+        {"id": "udaipur-city-palace", "name": "City Palace", "tags": ["heritage", "art_culture", "photography"], "cost": 400, "duration_hours": 3, "open_from": "09:30", "open_until": "17:30", "latitude": 24.5764, "longitude": 73.6835},
+        {"id": "udaipur-lake-pichola", "name": "Lake Pichola boat ride", "tags": ["relaxation", "nature", "photography"], "cost": 800, "duration_hours": 1.5, "open_from": "09:00", "open_until": "18:00", "latitude": 24.572, "longitude": 73.679},
+        {"id": "udaipur-sajjangarh", "name": "Monsoon Palace sunset", "tags": ["nature", "heritage", "photography"], "cost": 350, "duration_hours": 2.5, "open_from": "09:00", "open_until": "18:30", "latitude": 24.594, "longitude": 73.639},
+        {"id": "udaipur-folk-show", "name": "Dharohar folk dance show", "tags": ["art_culture"], "cost": 200, "duration_hours": 1.5, "open_from": "18:30", "open_until": "20:30", "latitude": 24.58, "longitude": 73.682},
+        {"id": "udaipur-cooking", "name": "Rajasthani cooking class", "tags": ["local_food", "art_culture"], "cost": 1300, "duration_hours": 3, "open_from": "10:00", "open_until": "20:00", "latitude": 24.579, "longitude": 73.683},
+        {"id": "udaipur-bada-bazaar", "name": "Bada Bazaar crafts", "tags": ["shopping", "crowded"], "cost": 400, "duration_hours": 2, "open_from": "10:30", "open_until": "20:30", "latitude": 24.583, "longitude": 73.69},
+        {"id": "udaipur-bahubali", "name": "Bahubali Hills short hike", "tags": ["trekking", "nature", "photography"], "cost": 100, "duration_hours": 3, "open_from": "06:00", "open_until": "18:00", "latitude": 24.65, "longitude": 73.63}
+      ]
+    },
+    {
+      "id": "andaman",
+      "name": "Havelock and Port Blair",
+      "state": "Andaman and Nicobar Islands",
+      "description": "Clear water, coral reefs and quiet beaches.",
+      "latitude": 11.6234,
+      "longitude": 92.7265,
+      "best_months": [11, 12, 1, 2, 3, 4],
+      "stay_per_night": 2500,
+      "food_per_day": 1100,
+      "food_options": ["vegetarian", "halal", "seafood", "non_vegetarian"],
+      "activities": [
+        {"id": "andaman-radhanagar", "name": "Radhanagar Beach", "tags": ["beach", "relaxation", "nature", "photography"], "cost": 0, "duration_hours": 4, "open_from": "06:00", "open_until": "18:00", "latitude": 11.984, "longitude": 92.951},
+        {"id": "andaman-scuba", "name": "Scuba dive at Havelock", "tags": ["water_sports", "adventure", "strenuous"], "cost": 5000, "duration_hours": 4, "open_from": "07:00", "open_until": "15:00", "latitude": 12.03, "longitude": 92.99},
+        {"id": "andaman-elephant-beach", "name": "Elephant Beach snorkelling", "tags": ["water_sports", "beach", "nature"], "cost": 1500, "duration_hours": 4, "open_from": "08:00", "open_until": "15:00", "latitude": 12.005, "longitude": 92.94},
+        {"id": "andaman-cellular-jail", "name": "Cellular Jail", "tags": ["heritage"], "cost": 100, "duration_hours": 2.5, "open_from": "09:00", "open_until": "17:00", "latitude": 11.6739, "longitude": 92.748},
+        {"id": "andaman-kayak", "name": "Mangrove kayaking", "tags": ["adventure", "nature", "water_sports"], "cost": 3000, "duration_hours": 2.5, "open_from": "05:30", "open_until": "17:00", "latitude": 12.04, "longitude": 92.98},
+        {"id": "andaman-ferry", "name": "Havelock ferry return trip", "tags": ["nature", "relaxation"], "cost": 2800, "duration_hours": 5, "open_from": "06:00", "open_until": "17:00", "latitude": 11.67, "longitude": 92.74}
+      ]
+    },
+    {
+      "id": "hampi",
+      "name": "Hampi",
+      "state": "Karnataka",
+      "description": "Boulder landscapes and ruins of the Vijayanagara empire.",
+      "latitude": 15.335,
+      "longitude": 76.46,
+      "best_months": [10, 11, 12, 1, 2],
+      "stay_per_night": 1100,
+      "food_per_day": 600,
+      "food_options": ["vegetarian", "vegan", "jain", "non_vegetarian"],
+      "activities": [
+        {"id": "hampi-virupaksha", "name": "Virupaksha Temple", "tags": ["spiritual", "heritage"], "cost": 50, "duration_hours": 1.5, "open_from": "06:00", "open_until": "20:00", "latitude": 15.335, "longitude": 76.459},
+        {"id": "hampi-vittala", "name": "Vittala Temple complex", "tags": ["heritage", "art_culture", "photography"], "cost": 100, "duration_hours": 2.5, "open_from": "08:30", "open_until": "17:30", "latitude": 15.342, "longitude": 76.475},
+        {"id": "hampi-matanga", "name": "Matanga Hill sunrise hike", "tags": ["trekking", "nature", "photography"], "cost": 0, "duration_hours": 2.5, "open_from": "05:00", "open_until": "18:00", "latitude": 15.333, "longitude": 76.466},
+        {"id": "hampi-coracle", "name": "Coracle ride", "tags": ["relaxation", "nature"], "cost": 500, "duration_hours": 1, "open_from": "08:00", "open_until": "17:30", "latitude": 15.34, "longitude": 76.47},
+        {"id": "hampi-bouldering", "name": "Guided bouldering", "tags": ["adventure", "strenuous"], "cost": 1000, "duration_hours": 3, "open_from": "06:00", "open_until": "11:00", "latitude": 15.348, "longitude": 76.465},
+        {"id": "hampi-cycling", "name": "Royal Enclosure cycle tour", "tags": ["heritage", "nature"], "cost": 500, "duration_hours": 4, "open_from": "07:00", "open_until": "17:00", "latitude": 15.318, "longitude": 76.47},
+        {"id": "hampi-sloth-bear", "name": "Daroji Bear Sanctuary", "tags": ["wildlife", "nature", "photography"], "cost": 900, "duration_hours": 4, "open_from": "13:00", "open_until": "18:00", "latitude": 15.25, "longitude": 76.6}
+      ]
+    }
+  ]
+}
