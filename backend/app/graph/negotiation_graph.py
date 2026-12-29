@@ -40,12 +40,16 @@ def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> Compile
     def find_options(state: NegotiationState) -> dict[str, Any]:
         members = _members(state)
         options = common_options(catalogue, members, state["group_budget"])
+        # Searched before round 1, so agents never agree on a plan that is merely acceptable.
+        suggestions = find_compromises(
+            options, members, state["group_budget"], state["priorities"], avoid=set()
+        )
         return {
             "options": options,
             "conflicts": find_conflicts(members),
             "blockers": [] if options else find_blockers(catalogue, members, state["group_budget"]),
             "round_number": 0,
-            "suggestions": [],
+            "suggestions": suggestions,
         }
 
     def propose(task: AgentTask) -> dict[str, Any]:
@@ -66,8 +70,8 @@ def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> Compile
                 state["priorities"],
             )
         except LLMError as exc:
-            if not suggestions:
-                raise
+            if not rounds:
+                raise  # Gemini is probably down, so stop instead of repeating failing calls
             logger.warning("Negotiator failed, using the resolver's plans: %s", exc)
             plans = []  # the resolver's plans are enough to continue
         # Earlier plans stay in the race, so a later round can never be worse.
@@ -170,7 +174,7 @@ def _continue_or_stop(state: NegotiationState) -> str:
 
 
 def _nothing_can_improve(state: NegotiationState, last: RoundRecord) -> bool:
-    """From round 2, the main plan is the best that a full search could find.
+    """The main plan is the best that a full search could find.
 
     If nobody objected to it and there is still no consensus, more rounds would repeat it.
     """

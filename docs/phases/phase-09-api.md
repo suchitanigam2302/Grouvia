@@ -50,7 +50,7 @@ that, but it is not needed here.
 - A decision names a `version_id`. If the itinerary has changed in the meantime, the server answers 409.
 - **Rejected activities** are left out of the next negotiation.
 - **Written feedback** goes through the Preference Analyzer and becomes preferences for this trip only. It
-  changes the scores, instead of being a hint that an LLM may ignore.
+  changes the scores, instead of being a hint that an LLM may ignore. (Phase 11 fixed two mistakes here.)
 - When everyone has answered and someone wants changes, a new negotiation starts automatically.
 
 **A race condition.** If the last two members approve at the same moment, each request could still see the other

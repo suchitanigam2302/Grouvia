@@ -14,5 +14,9 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5174, strictPort: true, proxy },
   preview: { port: 5174, strictPort: true, proxy },
-  test: { environment: 'jsdom', setupFiles: './src/test/setup.js' },
+  test: {
+    include: ['src/**/*.test.{js,jsx}'],
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+  },
 })

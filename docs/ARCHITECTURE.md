@@ -62,9 +62,10 @@ give eight. No member count is hardcoded, and one agent never receives another's
 ```mermaid
 flowchart TD
     A["Load trip and members"] --> B["Preference Analyzer"]
-    B -->|"one Send per member"| C["Personal Agents propose in parallel"]
+    B --> S["Conflict Resolver searches every plan"]
+    S -->|"one Send per member"| C["Personal Agents propose in parallel"]
     C --> E["Group Negotiator suggests plans"]
-    D["Conflict Resolver finds the best compromises"] --> E
+    D["Conflict Resolver searches again without the objections"] --> E
     E --> F["Fairness Evaluator scores plan"]
     F -->|"one Send per member"| R["Personal Agents review the plan"]
     R -->|"no consensus, rounds left"| D
@@ -212,7 +213,7 @@ erDiagram
 | 8 | Itinerary generation, budget optimizing, feasibility checks | Done |
 | 9 | FastAPI endpoints, login, background negotiation, approvals | Done |
 | 10 | React frontend | Done |
-| 11 | End-to-end tests, evaluation, documentation, deployment | Next |
+| 11 | Browser tests, evaluation, CI, production image | Done |
 
 ## 8. Folder structure
 
@@ -223,6 +224,7 @@ Grouvia/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py          # FastAPI entry point             (Phase 1)
+│   │   ├── web.py           # API and React app together      (Phase 11)
 │   │   ├── core/            # settings, security              (Phase 1)
 │   │   ├── api/             # HTTP routes                     (Phase 1, 9)
 │   │   ├── db/              # engine and sessions             (Phase 1)
@@ -240,17 +242,21 @@ Grouvia/
 │   ├── pyproject.toml
 │   └── uv.lock
 ├── frontend/                # React + Vite                    (Phase 10)
-│   └── src/
-│       ├── api/             # the only code that calls the API
-│       ├── context/         # logged-in user, catalogue names
-│       ├── hooks/           # loading, actions, polling
-│       ├── components/      # parts used by several pages
-│       ├── lib/             # formatting
-│       ├── pages/           # one file per page
-│       └── test/            # page tests with a fake API
+│   ├── src/
+│   │   ├── api/             # the only code that calls the API
+│   │   ├── context/         # logged-in user, catalogue names
+│   │   ├── hooks/           # loading, actions, polling
+│   │   ├── components/      # parts used by several pages
+│   │   ├── lib/             # formatting
+│   │   ├── pages/           # one file per page
+│   │   └── test/            # page tests with a fake API
+│   └── e2e/                 # browser tests                   (Phase 11)
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── EVALUATION.md
 │   └── phases/              # learning notes for each phase
+├── .github/workflows/ci.yml # checks for every push            (Phase 11)
+├── Dockerfile               # API and frontend in one image    (Phase 11)
 ├── docker-compose.yml
 ├── .env.example
 └── README.md

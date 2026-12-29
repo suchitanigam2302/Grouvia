@@ -108,7 +108,7 @@ Your results will differ, because the LLM does not always answer the same.
 ## Known limits
 - Polling shows changes after a few seconds, not at once.
 - A member can remove an activity from the plan, but cannot suggest a place that is missing from the catalogue.
-- The browser test with real agents was run by hand. Phase 11 makes it repeatable.
+- This run with real agents was done by hand. [Phase 11](phase-11-quality.md) adds a repeatable browser test.
 
 ## Common errors
 

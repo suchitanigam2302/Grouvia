@@ -24,16 +24,27 @@ DATES = {"start_date": "2027-01-01", "end_date": "2027-01-04"}
 NATURE = {"category": "activity", "value": "nature", "sentiment": "like"}
 
 
+def extracted(value, category="activity", sentiment="like", weight=3):
+    """A preference as the LLM reads it from free text."""
+    return {
+        "category": category,
+        "value": value,
+        "sentiment": sentiment,
+        "weight": weight,
+        "is_hard": False,
+    }
+
+
 class ApiLLM(NegotiationLLM):
     """Suggests the same Hampi plan forever and understands one kind of feedback."""
 
     def __init__(self):
         super().__init__([[plan("hampi-matanga", "hampi-cycling")]] * 20)
+        self.feedback = [extracted("wildlife", weight=5)]
 
     def generate(self, system, prompt, output_type):
         if output_type is ExtractedPreferences:
-            wildlife = {"category": "activity", "value": "wildlife", "sentiment": "like"}
-            return output_type(preferences=[wildlife | {"weight": 5, "is_hard": False}])
+            return output_type(preferences=self.feedback)
         if output_type is Reflection:
             return output_type(memories=["Hampi was wonderful"])
         return super().generate(system, prompt, output_type)
@@ -223,6 +234,28 @@ def test_change_request_starts_a_new_negotiation_that_respects_it(asha, ravi, tr
     for_trip = ravi("GET", f"/me/preferences?trip_id={trip_id}")
     assert [p["value"] for p in for_trip if p["trip_id"]] == ["wildlife"]
     assert [p["value"] for p in ravi("GET", "/me/preferences")] == ["nature"]
+
+
+def test_feedback_strengthens_preferences_but_never_weakens_a_must(asha, ravi, trip, llm):
+    diet = {"category": "food", "value": "vegetarian", "sentiment": "like", "weight": 5}
+    pace = {"category": "pace", "value": "relaxed", "sentiment": "like"}
+    ravi("PUT", "/me/preferences", [diet | {"is_hard": True}, pace | {"is_hard": True}])
+    asha("POST", f"{trip}/negotiation")
+    decide(asha, trip, approved=True)
+    llm.feedback = [
+        extracted("nature"),  # Ravi already likes nature with weight 3
+        extracted("vegetarian", "food"),
+        extracted("packed", "pace"),
+    ]
+
+    decide(ravi, trip, feedback="More nature and tasty vegetarian food, and a fuller schedule")
+
+    trip_id = trip.split("/")[-1]
+    saved = {p["value"]: p for p in ravi("GET", f"/me/preferences?trip_id={trip_id}")}
+    trip_only = {value: p for value, p in saved.items() if p["trip_id"]}
+    assert set(trip_only) == {"nature", "vegetarian"}
+    assert trip_only["nature"]["weight"] == 4
+    assert trip_only["vegetarian"]["is_hard"]
 
 
 def test_new_negotiation_waits_until_everyone_has_answered(asha, ravi, trip):

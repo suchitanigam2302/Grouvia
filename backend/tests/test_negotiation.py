@@ -120,14 +120,12 @@ def test_objection_starts_another_round_without_that_activity():
 
 
 def test_every_alternative_is_reviewed_not_only_the_main_plan():
-    llm = NegotiationLLM(
-        [[GOOD, plan("udaipur-lake-pichola", destination="udaipur")]],
-        objections=["udaipur-lake-pichola"],
-    )
+    unseen = negotiate(NegotiationLLM([[GOOD]]), max_rounds=1)[0].plans
+    other = next(i for i in unseen[1].activity_ids if i not in unseen[0].activity_ids)
 
-    rounds = negotiate(llm, max_rounds=1)
+    rounds = negotiate(NegotiationLLM([[GOOD]], objections=[other]), max_rounds=1)
 
-    assert rounds[0].reviews[0].objections == ["udaipur-lake-pichola"]
+    assert rounds[0].reviews[0].objections == [other]
     assert rounds[0].consensus  # the objection is not about the main plan
 
 
@@ -149,13 +147,20 @@ def test_never_runs_more_than_the_maximum_rounds():
 def test_stops_early_when_no_better_plan_exists(no_agreement_possible):
     rounds = negotiate(NegotiationLLM([[GOOD]] * 5), max_rounds=5)
 
-    assert [r.consensus for r in rounds] == [False, False]
+    assert [r.consensus for r in rounds] == [False]
 
 
-def test_later_rounds_are_never_worse_and_alternatives_differ(no_agreement_possible):
-    rounds = negotiate(NegotiationLLM([[plan("hampi-virupaksha")], [GOOD]]))
+def test_agents_never_settle_for_a_plan_that_is_only_acceptable():
+    acceptable = plan("hampi-cycling")  # one nature activity: 70% of the activity score
 
-    assert rounds[1].plans[0].group_score > rounds[0].plans[0].group_score
+    main_plan = negotiate(NegotiationLLM([[acceptable]]))[0].plans[0]
+
+    assert main_plan.group_score == 100
+
+
+def test_alternatives_are_different_destinations(no_agreement_possible):
+    rounds = negotiate(NegotiationLLM([[GOOD]]))
+
     destinations = [p.destination_id for p in best_plans(rounds)]
     assert len(destinations) == len(set(destinations)) == 3
 
@@ -172,21 +177,12 @@ def test_resolver_continues_when_the_negotiator_fails_in_a_later_round():
     assert rounds[-1].consensus
 
 
-def test_python_picks_the_best_of_several_plans():
-    weak = plan("hampi-virupaksha")  # no nature activity
-
-    rounds = negotiate(NegotiationLLM([[weak, GOOD]]))
-
-    assert "hampi-cycling" in rounds[0].plans[0].activity_ids
-
-
 def test_resolver_rescues_a_round_without_valid_plans():
     invented = plan("louvre", destination="paris")
 
     rounds = negotiate(NegotiationLLM([[invented]] * 4))
 
-    assert rounds[0].plans == []
-    assert rounds[1].consensus
+    assert rounds[0].consensus
 
 
 def test_failed_review_prevents_consensus():

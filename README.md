@@ -4,17 +4,32 @@ A multi-agent system that helps a group agree on a trip. Each member is represen
 personal AI agent. The agents negotiate, and Python algorithms check budgets, constraints and
 fairness before the group approves the final itinerary.
 
-> **Status:** Phase 10 of 11 is complete. Every member of a group gets a personal agent with its own
-> memory. The agents negotiate a shared plan in limited rounds with LangGraph. Python scores every
-> plan, searches for the best compromise, and favours members who lost out on past trips. The result
-> becomes a checked day-by-day itinerary that every member must approve. All of this works in
-> the browser. Final evaluation and deployment are next. See the
-> [roadmap](docs/ARCHITECTURE.md#7-development-roadmap).
+[![CI](https://github.com/suchitanigam2302/Grouvia/actions/workflows/ci.yml/badge.svg)](https://github.com/suchitanigam2302/Grouvia/actions/workflows/ci.yml)
+
+- **Private agents.** Each agent knows only its own member's preferences, budget and past experiences.
+- **Negotiation in rounds** with LangGraph: agents propose, object, ask and give up.
+- **The LLM proposes, Python decides.** Every score, budget and schedule is calculated by code.
+- **Fairness.** One unhappy member lowers the group score, and members who lost out before get priority.
+- **Approval by everyone.** A change request starts a new negotiation.
+
+## Does it work?
+
+We compared it with simpler systems on 8 test groups. *Unsafe* means that a plan contains something similar to a
+member's bad experience.
+
+| System | Unsafe plans | Accepted by all and safe | LLM calls |
+|---|---|---|---|
+| One prompt for everything | 4/8 | 2/8 | 1 |
+| Search without AI | 4/8 | 4/8 | 0 |
+| **Our agents** | **0/8** | **5/8** | 11 |
+
+This is a small test that we wrote ourselves. The [evaluation](docs/EVALUATION.md) explains the method, the limits and
+what we got wrong.
 
 ## Tech stack
 
 Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL with pgvector, Gemini API,
-LangGraph, React, Vite, plain CSS, Docker Compose
+LangGraph, React, Vite, plain CSS, Docker, Playwright, GitHub Actions
 
 ## Run locally
 
@@ -68,7 +83,21 @@ uv run pytest -m "not integration"    # no database needed
 uv run pytest -m live                 # calls the real Gemini API
 ```
 
-From `frontend`: `npm test` and `npm run lint`.
+From `frontend`:
+
+```bash
+npm test                              # page tests with a fake API
+npm run e2e                           # real browser, API and database; the AI is scripted
+```
+
+## Run the production version
+
+```bash
+docker compose --profile app up --build
+```
+
+Open http://localhost:8080. The [Phase 11 notes](docs/phases/phase-11-quality.md#deploy-it) explain how to deploy it.
+It has not been deployed publicly.
 
 ## Documentation
 
@@ -83,3 +112,5 @@ From `frontend`: `npm test` and `npm run lint`.
 - [Phase 8 notes](docs/phases/phase-08-itinerary.md): scheduling, travel time, feasibility checks and versions
 - [Phase 9 notes](docs/phases/phase-09-api.md): login, background work, approvals and the API
 - [Phase 10 notes](docs/phases/phase-10-frontend.md): React pages, hooks, polling and token storage
+- [Phase 11 notes](docs/phases/phase-11-quality.md): browser tests, evaluation, CI and deployment
+- [Evaluation](docs/EVALUATION.md): comparison with simpler systems

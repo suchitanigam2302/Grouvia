@@ -17,7 +17,7 @@ from app.models import User
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 
 # Reads "Authorization: Bearer <token>" and adds the Authorize button to /docs
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")  # relative, so it also works under /api
 
 
 def get_session_factory() -> SessionFactory:

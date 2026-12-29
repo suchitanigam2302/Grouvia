@@ -11,9 +11,12 @@ from app.models import ItineraryApproval, ItineraryItem, ItineraryVersion, Trip
 from app.models.itinerary import ApprovalStatus, VersionStatus
 from app.models.trip import TripStatus
 from app.schemas.approval import ApprovalInput
+from app.schemas.preference import PreferenceInput
 from app.services.errors import ConflictError, NotFoundError
-from app.services.preferences import save_preference
+from app.services.preferences import effective_preferences, override_key, save_preference
 from app.services.trips import get_trip
+
+MAX_WEIGHT = 5
 
 
 class ApprovalOutcome(StrEnum):
@@ -105,5 +108,26 @@ def apply_change_requests(db: Session, llm: StructuredLLM, trip_id: int) -> None
         )
     ).all()
     for user_id, feedback in requests:
-        for preference in analyze_preferences(llm, feedback):
-            save_preference(db, user_id, preference, trip_id)
+        current = {override_key(p): p for p in effective_preferences(db, user_id, trip_id)}
+        for request in analyze_preferences(llm, feedback):
+            stronger = _strengthen(current.get(override_key(request)), request)
+            if stronger is not None:
+                save_preference(db, user_id, stronger, trip_id)
+
+
+def _strengthen(
+    current: PreferenceInput | None, request: PreferenceInput
+) -> PreferenceInput | None:
+    """What to save when feedback mentions something the member already has a preference about.
+
+    "More nature" from a nature lover must count for more than before. A must, such as a diet,
+    is never weakened here: the text was read by an LLM and nobody confirmed the result.
+    """
+    if current is None:
+        return request
+    if (current.value, current.sentiment) != (request.value, request.sentiment):
+        return None if current.is_hard else request
+    weight = min(MAX_WEIGHT, max(request.weight, current.weight + 1))
+    return request.model_copy(
+        update={"weight": weight, "is_hard": current.is_hard or request.is_hard}
+    )

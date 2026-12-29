@@ -58,15 +58,16 @@ def list_preferences(
 def effective_preferences(db: Session, user_id: int, trip_id: int) -> list[PreferenceInput]:
     """What applies to this trip. A trip-specific preference replaces the permanent one."""
     rows = list_preferences(db, user_id, trip_id)
-    trip_keys = {_override_key(row) for row in rows if row.trip_id is not None}
+    trip_keys = {override_key(row) for row in rows if row.trip_id is not None}
     return [
         PreferenceInput.model_validate(row)
         for row in rows
-        if row.trip_id is not None or _override_key(row) not in trip_keys
+        if row.trip_id is not None or override_key(row) not in trip_keys
     ]
 
 
-def _override_key(row: MemberPreference) -> tuple[str, str]:
+def override_key(row: MemberPreference | PreferenceInput) -> tuple[str, str]:
+    """Preferences with the same key are about the same thing, so only one can apply."""
     # A trip has one pace, so "packed" for this trip replaces a permanent "relaxed".
     if row.category is PreferenceCategory.PACE:
         return (row.category, "")

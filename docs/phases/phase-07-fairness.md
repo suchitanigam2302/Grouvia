@@ -38,7 +38,7 @@ Each round ranks the negotiator's new plans, the resolver's plans **and** all ea
 plan drops back only when someone objects to it.
 
 ### Stopping early
-From round 2, the main plan is the best that a full search can find. If nobody objects and there is
+The main plan is the best that a full search can find. (Until Phase 11 this was true only from round 2.) If nobody objects and there is
 still no consensus, another round would repeat the same result, so the graph stops and saves LLM calls.
 
 ### When nothing suits everyone: `find_blockers`
