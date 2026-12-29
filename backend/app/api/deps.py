@@ -1,0 +1,46 @@
+"""Dependencies shared by the routes. Tests replace them with fakes."""
+
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
+from app.agents.llm import Embedder, StructuredLLM, get_embedder, get_llm
+from app.core.config import get_settings
+from app.core.security import read_access_token
+from app.db.session import get_db, get_engine
+from app.models import User
+
+SessionFactory = Callable[[], AbstractContextManager[Session]]
+
+# Reads "Authorization: Bearer <token>" and adds the Authorize button to /docs
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
+
+def get_session_factory() -> SessionFactory:
+    """Background work needs its own session: the request's session closes too early."""
+    return lambda: Session(get_engine())
+
+
+def get_current_user(
+    db: Annotated[Session, Depends(get_db)], token: Annotated[str, Depends(oauth2_scheme)]
+) -> User:
+    user_id = read_access_token(token, get_settings().jwt_secret.get_secret_value())
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Please log in again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+DB = Annotated[Session, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
+LLM = Annotated[StructuredLLM, Depends(get_llm)]
+Embeddings = Annotated[Embedder, Depends(get_embedder)]
+Sessions = Annotated[SessionFactory, Depends(get_session_factory)]

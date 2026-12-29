@@ -18,8 +18,15 @@ from app.models.preference import EMBEDDING_DIMENSIONS
 EMBEDDING_MODEL = "gemini-embedding-2"
 
 
+# The only text about an LLM failure that users may see
+UNAVAILABLE_MESSAGE = "The AI service could not answer. Please try again."
+
+
 class LLMError(Exception):
-    """Gemini could not be reached, or its answer did not match the schema."""
+    """Gemini could not be reached, or its answer did not match the schema.
+
+    The message may quote the answer, including private memories. Log it, but never show it.
+    """
 
 
 class StructuredLLM(Protocol):

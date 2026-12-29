@@ -4,10 +4,11 @@ A multi-agent system that helps a group agree on a trip. Each member is represen
 personal AI agent. The agents negotiate, and Python algorithms check budgets, constraints and
 fairness before the group approves the final itinerary.
 
-> **Status:** Phase 8 of 11 is complete. Every member of a group gets a personal agent with its own
+> **Status:** Phase 9 of 11 is complete. Every member of a group gets a personal agent with its own
 > memory. The agents negotiate a shared plan in limited rounds with LangGraph. Python scores every
 > plan, searches for the best compromise, and favours members who lost out on past trips. The result
-> becomes a checked day-by-day itinerary. The web API and interface are not built yet. See the
+> becomes a checked day-by-day itinerary that every member must approve. All of this works through a
+> web API. The React interface is not built yet. See the
 > [roadmap](docs/ARCHITECTURE.md#7-development-roadmap).
 
 ## Tech stack
@@ -21,7 +22,7 @@ LangGraph, Docker Compose
 
 You need [Docker](https://docs.docker.com/get-docker/) and [uv](https://docs.astral.sh/uv/).
 
-1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` and `GEMINI_API_KEY`.
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`, `JWT_SECRET` and `GEMINI_API_KEY`.
 2. Start the database and the API:
 
 ```bash
@@ -32,7 +33,7 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --port 8001
 ```
 
-3. Open http://localhost:8001/docs.
+3. Open http://localhost:8001/docs. The [Phase 9 notes](docs/phases/phase-09-api.md) describe the full flow.
 
 ## Try the agents
 
@@ -69,3 +70,4 @@ uv run pytest -m live                 # calls the real Gemini API
 - [Phase 6 notes](docs/phases/phase-06-negotiation.md): the negotiation loop, scoring, consensus and privacy
 - [Phase 7 notes](docs/phases/phase-07-fairness.md): conflict resolution, fairness and measured improvements
 - [Phase 8 notes](docs/phases/phase-08-itinerary.md): scheduling, travel time, feasibility checks and versions
+- [Phase 9 notes](docs/phases/phase-09-api.md): login, background work, approvals and the API

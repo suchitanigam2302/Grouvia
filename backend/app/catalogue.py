@@ -87,6 +87,16 @@ class Catalogue(BaseModel):
         return self
 
 
+def without_activities(catalogue: Catalogue, activity_ids: set[str]) -> Catalogue:
+    """A copy of the catalogue without some activities. Destinations left empty disappear."""
+    destinations = []
+    for destination in catalogue.destinations:
+        kept = tuple(a for a in destination.activities if a.id not in activity_ids)
+        if kept:
+            destinations.append(destination.model_copy(update={"activities": kept}))
+    return catalogue.model_copy(update={"destinations": tuple(destinations)})
+
+
 @lru_cache
 def get_catalogue() -> Catalogue:
     return Catalogue.model_validate_json(CATALOGUE_FILE.read_text(encoding="utf-8"))

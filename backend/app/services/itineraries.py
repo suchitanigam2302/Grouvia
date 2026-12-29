@@ -9,7 +9,8 @@ from app.models.itinerary import VersionStatus
 from app.models.trip import TripStatus
 from app.schemas.itinerary import ScheduledItem
 from app.schemas.plan import ScoredPlan
-from app.services.errors import NotFoundError
+from app.schemas.views import ApprovalView, ItineraryItemView, ItineraryView
+from app.services.errors import ConflictError, NotFoundError
 from app.services.trips import get_trip
 
 
@@ -77,3 +78,35 @@ def get_latest_itinerary(
         .order_by(ItineraryItem.day_number, ItineraryItem.start_time)
     )
     return version, list(items)
+
+
+def get_itinerary_view(db: Session, trip_id: int, requester_id: int) -> ItineraryView:
+    version, items = get_latest_itinerary(db, trip_id, requester_id)
+    approvals = db.scalars(
+        select(ItineraryApproval)
+        .where(ItineraryApproval.version_id == version.id)
+        .order_by(ItineraryApproval.user_id)
+    )
+    return ItineraryView(
+        version_id=version.id,
+        version_number=version.version_number,
+        status=version.status,
+        group_score=version.group_score,
+        total_cost=version.total_cost,
+        items=[ItineraryItemView.model_validate(i) for i in items],
+        approvals=[ApprovalView.model_validate(a) for a in approvals],
+    )
+
+
+def finalized_destination(
+    db: Session, catalogue: Catalogue, trip_id: int, requester_id: int
+) -> str:
+    """The name of the place a finalized trip goes to."""
+    if get_trip(db, trip_id, requester_id).status != TripStatus.FINALIZED:
+        raise ConflictError("Give feedback after the trip has been finalized")
+    _, items = get_latest_itinerary(db, trip_id, requester_id)
+    return next(
+        d.name
+        for d in catalogue.destinations
+        if any(a.id == items[0].activity_id for a in d.activities)
+    )

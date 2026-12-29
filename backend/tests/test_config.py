@@ -8,11 +8,12 @@ from app.core.config import Settings
 def clean_environment(monkeypatch):
     for name in ("USER", "PASSWORD", "DB", "HOST", "PORT"):
         monkeypatch.delenv(f"POSTGRES_{name}", raising=False)
+    monkeypatch.delenv("JWT_SECRET", raising=False)
 
 
 def make_settings(**values) -> Settings:
     # _env_file=None: ignore the developer's real .env so the test is repeatable.
-    return Settings(_env_file=None, **values)
+    return Settings(_env_file=None, **({"jwt_secret": "x" * 32} | values))
 
 
 def test_missing_credentials_are_rejected():

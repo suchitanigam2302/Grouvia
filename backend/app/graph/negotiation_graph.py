@@ -1,5 +1,6 @@
 """The negotiation workflow: propose, plan, review, and repeat until agreement or the limit."""
 
+import logging
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
@@ -9,7 +10,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send
 
 from app.agents.group_negotiator import suggest_plans
-from app.agents.llm import LLMError, StructuredLLM
+from app.agents.llm import UNAVAILABLE_MESSAGE, LLMError, StructuredLLM
 from app.agents.plan_review import review_plan
 from app.algorithms.conflict_resolver import find_blockers, find_compromises
 from app.algorithms.fairness import Priorities
@@ -31,6 +32,8 @@ from app.schemas.plan import (
     SharedChoice,
     SharedProposal,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> CompiledStateGraph:
@@ -62,9 +65,10 @@ def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> Compile
                 suggestions,
                 state["priorities"],
             )
-        except LLMError:
+        except LLMError as exc:
             if not suggestions:
                 raise
+            logger.warning("Negotiator failed, using the resolver's plans: %s", exc)
             plans = []  # the resolver's plans are enough to continue
         # Earlier plans stay in the race, so a later round can never be worse.
         earlier = [p for record in rounds for p in record.plans]
@@ -86,7 +90,10 @@ def build_negotiation_graph(llm: StructuredLLM, catalogue: Catalogue) -> Compile
                 item.round_number,
             )
         except LLMError as exc:
-            result = MemberReview(user_id=user_id, round_number=item.round_number, problem=str(exc))
+            logger.warning("Review by the agent of user %s failed: %s", user_id, exc)
+            result = MemberReview(
+                user_id=user_id, round_number=item.round_number, problem=UNAVAILABLE_MESSAGE
+            )
         return {"reviews": [result]}
 
     def close_round(state: NegotiationState) -> dict[str, Any]:

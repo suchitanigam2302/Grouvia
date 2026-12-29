@@ -4,7 +4,8 @@ from datetime import time
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, enum_column
@@ -78,4 +79,8 @@ class ItineraryApproval(IdMixin, CreatedAtMixin, Base):
         server_default=ApprovalStatus.PENDING.value,
     )
     feedback: Mapped[str | None] = mapped_column(Text)
+    # Catalogue IDs that this member wants removed
+    rejected_activities: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
     satisfaction_score: Mapped[Decimal] = mapped_column(Numeric(5, 2))

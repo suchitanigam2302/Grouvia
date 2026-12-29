@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5433
 
+    # Signs login tokens. Anyone who knows it can log in as any user.
+    jwt_secret: SecretStr = Field(min_length=32)
+    access_token_hours: int = Field(default=12, ge=1, le=168)
+
     # Optional, so the database and most tests work without a key.
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

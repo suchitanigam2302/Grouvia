@@ -94,17 +94,19 @@ def forget(db: Session, user_id: int, memory_id: int) -> None:
     db.commit()
 
 
-def list_shared_memories(db: Session, group_id: int, requester_id: int) -> list[AgentMemory]:
-    """Memories that members of a group chose to share. Only the group may see them."""
+def list_shared_memories(
+    db: Session, group_id: int, requester_id: int
+) -> list[tuple[AgentMemory, int]]:
+    """Shared memories with their owner's user ID. Only the group may see them."""
     require_membership(db, group_id, requester_id)
     query = (
-        select(AgentMemory)
+        select(AgentMemory, AgentProfile.user_id)
         .join(AgentProfile)
         .join(GroupMember, GroupMember.user_id == AgentProfile.user_id)
         .where(GroupMember.group_id == group_id, AgentMemory.is_shared)
         .order_by(AgentMemory.id)
     )
-    return list(db.scalars(query))
+    return [(memory, owner_id) for memory, owner_id in db.execute(query)]
 
 
 def _own_memories(user_id: int):

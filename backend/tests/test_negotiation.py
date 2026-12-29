@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from app.agents.llm import LLMError, get_llm
+from app.agents.llm import UNAVAILABLE_MESSAGE, LLMError, get_llm
 from app.agents.plan_review import review_plan
 from app.algorithms import satisfaction
 from app.algorithms.group_rules import score_plan
@@ -193,7 +193,7 @@ def test_failed_review_prevents_consensus():
     rounds = negotiate(NegotiationLLM([[GOOD]], fail_on=ReviewDraft), max_rounds=1)
 
     assert not rounds[0].consensus
-    assert rounds[0].reviews[0].problem == "Gemini is busy"
+    assert rounds[0].reviews[0].problem == UNAVAILABLE_MESSAGE
 
 
 def test_impossible_group_stops_without_calling_the_llm():

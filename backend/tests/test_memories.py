@@ -116,7 +116,8 @@ def test_only_shared_memories_reach_the_group_and_sharing_can_be_undone(db, peop
     shared, _private = remember(db, EMBEDDER, asha.id, ["Goa felt rushed", "Private note"])
 
     set_shared(db, asha.id, shared.id, True)
-    assert texts(list_shared_memories(db, group.id, ravi.id)) == ["Goa felt rushed"]
+    found = list_shared_memories(db, group.id, ravi.id)
+    assert [(m.content, owner) for m, owner in found] == [("Goa felt rushed", asha.id)]
     with pytest.raises(NotFoundError):
         list_shared_memories(db, group.id, outsider.id)
 

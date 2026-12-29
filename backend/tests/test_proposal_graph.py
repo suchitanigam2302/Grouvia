@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from app.agents.llm import LLMError, get_llm
+from app.agents.llm import UNAVAILABLE_MESSAGE, LLMError, get_llm
 from app.catalogue import get_catalogue
 from app.graph.proposal_graph import collect_proposals, stream_proposals
 from app.graph.state import AgentTask
@@ -88,7 +88,7 @@ def test_one_failing_agent_does_not_stop_the_others():
 
     results = collect_proposals(llm, CATALOGUE, tasks, 3)
 
-    assert results[0].problem == "Gemini is busy"
+    assert results[0].problem == UNAVAILABLE_MESSAGE
     assert results[1].proposal is not None
     assert "No destination fits" in results[2].problem
 

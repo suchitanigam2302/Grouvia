@@ -167,11 +167,11 @@ erDiagram
 | `agent_memories` | agent_profile_id, source_trip_id, content, embedding, is_shared | `is_shared` defaults to false. |
 | `trips` | group_id, title, start_date, end_date, group_budget, status | End date cannot be before start date. |
 | `trip_constraints` | trip_id, user_id (nullable), type, numeric_value, text_value | NULL user = whole group. Individual trip budgets live here. |
-| `negotiation_rounds` | trip_id, run_number, round_number, status, conflicts, plans, group_score | Unique (trip, run, round). `plans` is ranked, best first. |
+| `negotiation_rounds` | trip_id, run_number, round_number, status, conflicts, plans, blockers, problem, group_score | Unique (trip, run, round). `plans` is ranked, best first. |
 | `agent_proposals` | round_id, agent_profile_id, content | One proposal per agent per round. |
 | `itinerary_versions` | trip_id, version_number, status, group_score, total_cost | A change creates a new version; old ones are kept. |
 | `itinerary_items` | version_id, day_number, start_time, end_time, activity_id, estimated_cost | `activity_id` refers to the catalogue. |
-| `itinerary_approvals` | version_id, user_id, status, feedback, satisfaction_score | Unique (version, user). |
+| `itinerary_approvals` | version_id, user_id, status, feedback, rejected_activities, satisfaction_score | Unique (version, user). |
 
 ### Decisions worth explaining
 
@@ -210,8 +210,8 @@ erDiagram
 | 6 | LangGraph negotiation loop, individual and group scores | Done |
 | 7 | Conflict resolution, fairness across trips, better alternatives | Done |
 | 8 | Itinerary generation, budget optimizing, feasibility checks | Done |
-| 9 | FastAPI endpoints and login | Next |
-| 10 | React frontend and approval workflow | |
+| 9 | FastAPI endpoints, login, background negotiation, approvals | Done |
+| 10 | React frontend | Next |
 | 11 | End-to-end tests, evaluation, documentation, deployment | |
 
 ## 8. Folder structure

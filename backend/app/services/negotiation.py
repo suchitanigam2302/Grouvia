@@ -1,20 +1,17 @@
 """Prepares a group's data, runs the LangGraph negotiation and saves its progress."""
 
-from decimal import Decimal
-
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.agents.llm import Embedder, StructuredLLM
+from app.agents.llm import UNAVAILABLE_MESSAGE, Embedder, LLMError, StructuredLLM
 from app.algorithms.fairness import Priorities, priorities_from_history
 from app.algorithms.group_rules import Members
-from app.catalogue import Catalogue
-from app.graph.itinerary_graph import create_itinerary
+from app.catalogue import Catalogue, without_activities
+from app.graph.itinerary_graph import NoFeasibleItineraryError, create_itinerary
 from app.graph.negotiation_graph import best_plans, stream_negotiation
 from app.graph.state import AgentTask
 from app.models import (
-    AgentProfile,
     AgentProposal,
     ItineraryApproval,
     ItineraryVersion,
@@ -25,11 +22,13 @@ from app.models import (
 from app.models.itinerary import VersionStatus
 from app.models.negotiation import RoundStatus
 from app.models.trip import ConstraintType, TripStatus
-from app.schemas.plan import Blocker, Conflict, RoundRecord, ScoredPlan, SharedProposal
-from app.services.errors import ConflictError, NotFoundError
+from app.schemas.plan import Blocker, Conflict, RoundRecord, ScoredPlan
+from app.services.approvals import apply_change_requests, rejected_activities
+from app.services.errors import ConflictError, NotFoundError, ServiceError
 from app.services.groups import list_members
 from app.services.itineraries import save_itinerary
 from app.services.memories import add_memories
+from app.services.negotiation_recorder import NegotiationRecorder
 from app.services.trips import build_member_context, get_trip
 
 HISTORY_TRIPS = 3  # older trips no longer affect priorities
@@ -104,6 +103,51 @@ class NegotiationResult(BaseModel):
     version_id: int | None = None  # the itinerary, created only after consensus
 
 
+def begin_negotiation(db: Session, trip_id: int, requester_id: int) -> None:
+    """Check that the trip is ready and claim it. Fast, so an API request can wait for it."""
+    load_members(db, trip_id, requester_id)  # fails if a budget is missing
+    _claim_trip(db, trip_id)
+
+
+def execute_negotiation(
+    db: Session,
+    llm: StructuredLLM,
+    embedder: Embedder,
+    catalogue: Catalogue,
+    trip_id: int,
+    requester_id: int,
+    max_rounds: int,
+    max_concurrency: int,
+) -> NegotiationResult:
+    """Negotiate a claimed trip. Slow, so the API runs it in the background.
+
+    Consensus leads directly to an itinerary. Otherwise the group picks one of the plans with
+    choose_alternative.
+    """
+    recorder = None
+    try:
+        recorder = NegotiationRecorder(db, trip_id)
+        apply_change_requests(db, llm, trip_id)
+        return _negotiate(
+            db,
+            llm,
+            embedder,
+            catalogue,
+            trip_id,
+            requester_id,
+            max_rounds,
+            max_concurrency,
+            recorder,
+        )
+    except Exception as exc:
+        # Never leave a trip stuck in "negotiating". The error itself is passed on.
+        db.rollback()
+        if recorder is not None:
+            recorder.fail(_public_message(exc))
+        _set_trip_status(db, trip_id, TripStatus.FAILED)
+        raise
+
+
 def run_negotiation(
     db: Session,
     llm: StructuredLLM,
@@ -114,41 +158,28 @@ def run_negotiation(
     max_rounds: int,
     max_concurrency: int,
 ) -> NegotiationResult:
-    """Negotiate one trip and save every round as soon as it ends.
+    """Begin and execute in one call."""
+    begin_negotiation(db, trip_id, requester_id)
+    return execute_negotiation(
+        db, llm, embedder, catalogue, trip_id, requester_id, max_rounds, max_concurrency
+    )
 
-    Consensus leads directly to an itinerary. Otherwise the group picks one of the plans with
-    choose_alternative.
+
+def recover_interrupted_negotiations(db: Session) -> int:
+    """Mark negotiations as failed if the server stopped while they were running.
+
+    Call this only at startup, when no negotiation can be running.
     """
-    tasks = prepare_agent_tasks(db, embedder, catalogue, trip_id, requester_id)
-    trip = get_trip(db, trip_id, requester_id)
-    group_budget = trip.group_budget
-    priorities = load_priorities(db, trip.group_id, [t.user_id for t in tasks])
-    _claim_trip(db, trip_id)
-    try:
-        return _run_and_save(
-            db,
-            llm,
-            catalogue,
-            trip_id,
-            tasks,
-            group_budget,
-            priorities,
-            max_rounds,
-            max_concurrency,
-        )
-    except Exception:
-        # Never leave a trip stuck in "negotiating". The error itself is passed on.
-        db.rollback()
-        db.execute(
-            update(NegotiationRound)
-            .where(
-                NegotiationRound.trip_id == trip_id,
-                NegotiationRound.status == RoundStatus.IN_PROGRESS,
-            )
-            .values(status=RoundStatus.FAILED)
-        )
-        _set_trip_status(db, trip_id, TripStatus.FAILED)
-        raise
+    db.execute(
+        update(NegotiationRound)
+        .where(NegotiationRound.status == RoundStatus.IN_PROGRESS)
+        .values(status=RoundStatus.FAILED, problem="The server restarted. Please try again.")
+    )
+    trips = db.execute(
+        update(Trip).where(Trip.status == TripStatus.NEGOTIATING).values(status=TripStatus.FAILED)
+    )
+    db.commit()
+    return trips.rowcount
 
 
 def choose_alternative(
@@ -177,10 +208,11 @@ def choose_alternative(
     plan = ScoredPlan.model_validate(last_round.plans[plan_index])
     priorities = load_priorities(db, trip.group_id, list(members))
     avoid = _saved_objections(db, trip_id, last_round.run_number)
+    allowed = without_activities(catalogue, rejected_activities(db, trip_id))
     group_budget, previous_status = trip.group_budget, trip.status
     _claim_trip(db, trip_id)
     try:
-        itinerary = create_itinerary(llm, catalogue, plan, members, group_budget, priorities, avoid)
+        itinerary = create_itinerary(llm, allowed, plan, members, group_budget, priorities, avoid)
         return save_itinerary(db, catalogue, trip_id, itinerary["plan"], itinerary["items"])
     except Exception:
         db.rollback()
@@ -197,70 +229,52 @@ def _saved_objections(db: Session, trip_id: int, run_number: int) -> set[str]:
     return {i for content in contents for i in content.get("review", {}).get("objections", [])}
 
 
-def _run_and_save(
+def _negotiate(
     db: Session,
     llm: StructuredLLM,
+    embedder: Embedder,
     catalogue: Catalogue,
     trip_id: int,
-    tasks: list[AgentTask],
-    group_budget: Decimal | None,
-    priorities: Priorities,
+    requester_id: int,
     max_rounds: int,
     max_concurrency: int,
+    recorder: NegotiationRecorder,
 ) -> NegotiationResult:
-    last_run = db.scalar(
-        select(func.max(NegotiationRound.run_number)).where(NegotiationRound.trip_id == trip_id)
-    )
-    run_number = (last_run or 0) + 1
-    profiles = dict(
-        db.execute(
-            select(AgentProfile.user_id, AgentProfile.id).where(
-                AgentProfile.user_id.in_([t.user_id for t in tasks])
-            )
-        ).all()
-    )
+    trip = get_trip(db, trip_id, requester_id)
+    group_budget = trip.group_budget
+    allowed = without_activities(catalogue, rejected_activities(db, trip_id))
+    tasks = prepare_agent_tasks(db, embedder, allowed, trip_id, requester_id)
+    members = {t.user_id: t.context for t in tasks}
+    priorities = load_priorities(db, trip.group_id, list(members))
+    db.commit()  # do not keep a transaction open during the slow LLM calls
 
     conflicts: list[Conflict] = []
     blockers: list[Blocker] = []
-    proposals: dict[int, SharedProposal] = {}
     records: list[RoundRecord] = []
-    row = _open_round(db, trip_id, run_number, 1)
-
     steps = stream_negotiation(
-        llm, catalogue, tasks, group_budget, priorities, max_rounds, max_concurrency
+        llm, allowed, tasks, group_budget, priorities, max_rounds, max_concurrency
     )
     for step, changes in steps:
+        recorder.record(step, changes)
         if step == "find_options":
             conflicts, blockers = changes["conflicts"], changes["blockers"]
-            row.conflicts = [c.model_dump() for c in conflicts]
-            db.commit()
-        elif step == "propose":
-            proposals |= {p.user_id: p for p in changes["proposals"]}
-        elif step == "negotiate" and records:  # round 1 already has a row
-            row = _open_round(db, trip_id, run_number, changes["round_number"], conflicts)
         elif step == "close_round":
-            record = changes["rounds"][0]
-            _save_round(db, row, record, proposals if not records else {}, profiles)
-            records.append(record)
+            records += changes["rounds"]
 
-    if not records:  # no destination suits everyone's hard constraints
-        row.status = RoundStatus.NO_CONSENSUS
     plans = best_plans(records)
     consensus = bool(records) and records[-1].consensus
     version_id = None
     if consensus:
         objections = {i for record in records for r in record.reviews for i in r.objections}
-        members = {t.user_id: t.context for t in tasks}
         itinerary = create_itinerary(
-            llm, catalogue, plans[0], members, group_budget, priorities, objections
+            llm, allowed, plans[0], members, group_budget, priorities, objections
         )
         # This also changes the trip's status to "awaiting approval".
         version_id = save_itinerary(
             db, catalogue, trip_id, itinerary["plan"], itinerary["items"]
         ).id
     else:
-        # The last round keeps the final ranking, so choose_alternative uses the same order.
-        row.plans = [p.model_dump(mode="json") for p in plans]
+        recorder.finish_without_consensus(plans, blockers)
         _set_trip_status(db, trip_id, TripStatus.PLANNING if plans else TripStatus.FAILED)
     return NegotiationResult(
         consensus=consensus,
@@ -269,6 +283,15 @@ def _run_and_save(
         conflicts=conflicts,
         blockers=blockers,
     )
+
+
+def _public_message(exc: Exception) -> str:
+    """Explain a failure to users without revealing internal details."""
+    if isinstance(exc, LLMError):
+        return UNAVAILABLE_MESSAGE
+    if isinstance(exc, (ServiceError, NoFeasibleItineraryError)):
+        return str(exc)
+    return "Something went wrong. Please try again."
 
 
 def _claim_trip(db: Session, trip_id: int) -> None:
@@ -288,45 +311,4 @@ def _claim_trip(db: Session, trip_id: int) -> None:
 
 def _set_trip_status(db: Session, trip_id: int, status: TripStatus) -> None:
     db.execute(update(Trip).where(Trip.id == trip_id).values(status=status))
-    db.commit()
-
-
-def _open_round(
-    db: Session,
-    trip_id: int,
-    run_number: int,
-    round_number: int,
-    conflicts: list[Conflict] | None = None,
-) -> NegotiationRound:
-    row = NegotiationRound(
-        trip_id=trip_id,
-        run_number=run_number,
-        round_number=round_number,
-        conflicts=[c.model_dump() for c in conflicts or []],
-    )
-    db.add(row)
-    db.commit()
-    return row
-
-
-def _save_round(
-    db: Session,
-    row: NegotiationRound,
-    record: RoundRecord,
-    proposals: dict[int, SharedProposal],
-    profiles: dict[int, int],
-) -> None:
-    """Save the plans, plus each agent's proposal (round 1) and review."""
-    row.status = RoundStatus.CONSENSUS if record.consensus else RoundStatus.NO_CONSENSUS
-    row.plans = [p.model_dump(mode="json") for p in record.plans]
-    row.group_score = record.plans[0].group_score if record.plans else None
-    reviews = {r.user_id: r for r in record.reviews}
-    for user_id, profile_id in profiles.items():
-        content = {}
-        if user_id in proposals:
-            content["proposal"] = proposals[user_id].model_dump(mode="json")
-        if user_id in reviews:
-            content["review"] = reviews[user_id].model_dump(mode="json")
-        if content:
-            db.add(AgentProposal(round_id=row.id, agent_profile_id=profile_id, content=content))
     db.commit()
