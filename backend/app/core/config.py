@@ -1,0 +1,40 @@
+"""Application settings, loaded from environment variables or the root .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+# backend/app/core/config.py -> three folders up from this file's folder is the repo root
+ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
+
+    # No defaults for credentials: a missing value must fail loudly, not silently.
+    postgres_user: str
+    postgres_password: SecretStr = Field(min_length=1)
+    postgres_db: str
+    postgres_host: str = "localhost"
+    postgres_port: int = 5433
+
+    @property
+    def database_url(self) -> URL:
+        # URL.create escapes special characters in the password for us.
+        return URL.create(
+            drivername="postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Read settings once and reuse the same object."""
+    return Settings()
