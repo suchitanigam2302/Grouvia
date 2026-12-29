@@ -33,11 +33,11 @@ def hours_per_day(preferences: list[PreferenceInput]) -> int:
 
 def allowed_destinations(catalogue: Catalogue, member: MemberContext) -> list[Destination]:
     """Remove everything that breaks a hard constraint, before the LLM sees it."""
-    wanted = _hard(member, PreferenceCategory.DESTINATION, Sentiment.LIKE)
-    unwanted = _hard(member, PreferenceCategory.DESTINATION, Sentiment.DISLIKE)
-    required_food = _hard(member, PreferenceCategory.FOOD, Sentiment.LIKE)
-    required_tags = _hard(member, PreferenceCategory.ACTIVITY, Sentiment.LIKE)
-    banned_tags = _hard(member, PreferenceCategory.ACTIVITY, Sentiment.DISLIKE)
+    wanted = hard_values(member, PreferenceCategory.DESTINATION, Sentiment.LIKE)
+    unwanted = hard_values(member, PreferenceCategory.DESTINATION, Sentiment.DISLIKE)
+    required_food = hard_values(member, PreferenceCategory.FOOD, Sentiment.LIKE)
+    required_tags = hard_values(member, PreferenceCategory.ACTIVITY, Sentiment.LIKE)
+    banned_tags = hard_values(member, PreferenceCategory.ACTIVITY, Sentiment.DISLIKE)
 
     result = []
     for destination in catalogue.destinations:
@@ -75,7 +75,7 @@ def find_problems(
 
     activities = [by_id[i] for i in ids]
     chosen_tags = {tag for activity in activities for tag in activity.tags}
-    missing = _hard(member, PreferenceCategory.ACTIVITY, Sentiment.LIKE) - chosen_tags
+    missing = hard_values(member, PreferenceCategory.ACTIVITY, Sentiment.LIKE) - chosen_tags
     if missing:
         problems.append(f"{destination.id}: no activity for required {sorted(missing)}.")
 
@@ -110,7 +110,10 @@ def unverified_constraints(preferences: list[PreferenceInput]) -> list[str]:
     ]
 
 
-def _hard(member: MemberContext, category: PreferenceCategory, sentiment: Sentiment) -> set[str]:
+def hard_values(
+    member: MemberContext, category: PreferenceCategory, sentiment: Sentiment
+) -> set[str]:
+    """Values the member marked as never to be broken."""
     return {
         p.value
         for p in member.preferences

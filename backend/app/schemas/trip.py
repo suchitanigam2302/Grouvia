@@ -41,3 +41,4 @@ class MemberContext(TripDates):
 
     budget: Money
     preferences: list[PreferenceInput]
+    memories: list[str] = []

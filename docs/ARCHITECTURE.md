@@ -198,8 +198,8 @@ erDiagram
 | 1 | Architecture, project setup, database container, health checks | Done |
 | 2 | Tables, migrations, user and group services | Done |
 | 3 | Preference collection, destination catalogue, one Personal Travel Agent with structured output | Done |
-| 4 | Persistent memory with pgvector and isolation tests | Next |
-| 5 | Parallel personal agents for any number of members | |
+| 4 | Persistent memory with pgvector and isolation tests | Done |
+| 5 | Parallel personal agents for any number of members | Next |
 | 6 | LangGraph negotiation loop with limited rounds | |
 | 7 | Scoring, conflict resolution and fairness algorithms | |
 | 8 | Itinerary generation, budget optimizing, feasibility checks | |

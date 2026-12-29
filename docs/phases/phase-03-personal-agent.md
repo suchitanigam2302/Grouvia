@@ -87,7 +87,7 @@ uv run python -m scripts.demo_personal_agent
 uv run python -m scripts.demo_personal_agent --budget 7000 --text "I love forts and street food"
 
 uv run pytest             # does not call Gemini
-uv run pytest -m live     # 2 tests that call the real Gemini API
+uv run pytest -m live     # tests that call the real Gemini API
 ```
 
 The demo prints the preferences found, then up to three priced choices with reasons. The wording

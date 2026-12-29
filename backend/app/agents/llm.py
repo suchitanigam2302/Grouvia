@@ -1,5 +1,7 @@
 """The only module that talks to Gemini."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from typing import Protocol
 
@@ -9,6 +11,11 @@ from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
+from app.models.preference import EMBEDDING_DIMENSIONS
+
+# A constant, not a setting: vectors from different models cannot be compared.
+# Changing it means embedding every stored memory again.
+EMBEDDING_MODEL = "gemini-embedding-2"
 
 
 class LLMError(Exception):
@@ -21,25 +28,21 @@ class StructuredLLM(Protocol):
     def generate[T: BaseModel](self, system: str, prompt: str, output_type: type[T]) -> T: ...
 
 
+class Embedder(Protocol):
+    """Turns text into vectors, so texts with similar meaning are close together."""
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
+
+    def embed_queries(self, texts: list[str]) -> list[list[float]]: ...
+
+
 class GeminiLLM:
     def __init__(self, api_key: str, model: str) -> None:
         self._model = model
-        self._client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(
-                timeout=60_000,  # milliseconds
-                # Busy (503) and rate-limit (429) errors are often temporary.
-                retry_options=types.HttpRetryOptions(
-                    attempts=4,
-                    initial_delay=2,
-                    max_delay=20,
-                    http_status_codes=[429, 500, 502, 503, 504],
-                ),
-            ),
-        )
+        self._client = _create_client(api_key)
 
     def generate[T: BaseModel](self, system: str, prompt: str, output_type: type[T]) -> T:
-        try:
+        with _translate_errors():
             response = self._client.models.generate_content(
                 model=self._model,
                 contents=prompt,
@@ -49,10 +52,6 @@ class GeminiLLM:
                     response_schema=output_type,
                 ),
             )
-        except errors.APIError as exc:
-            raise LLMError(f"Gemini request failed with status {exc.code}") from exc
-        except httpx2.TransportError as exc:
-            raise LLMError("Could not reach Gemini") from exc
 
         try:
             return output_type.model_validate_json(response.text or "")
@@ -60,10 +59,72 @@ class GeminiLLM:
             raise LLMError(f"Gemini returned an invalid answer: {exc}") from exc
 
 
+class GeminiEmbedder:
+    def __init__(self, api_key: str) -> None:
+        self._client = _create_client(api_key)
+
+    # The model expects these prefixes: a stored text and a search query play different roles.
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return self._embed([f"title: none | text: {text}" for text in texts])
+
+    def embed_queries(self, texts: list[str]) -> list[list[float]]:
+        return self._embed([f"task: search result | query: {text}" for text in texts])
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        with _translate_errors():
+            response = self._client.models.embed_content(
+                model=EMBEDDING_MODEL,
+                # One Content per text. A plain list of strings could be merged into one vector.
+                contents=[types.Content(parts=[types.Part(text=text)]) for text in texts],
+                config=types.EmbedContentConfig(output_dimensionality=EMBEDDING_DIMENSIONS),
+            )
+        vectors = [item.values or [] for item in response.embeddings or []]
+        if len(vectors) != len(texts) or any(len(v) != EMBEDDING_DIMENSIONS for v in vectors):
+            raise LLMError("Gemini returned unexpected embeddings")
+        return vectors
+
+
 @lru_cache
 def get_llm() -> StructuredLLM:
-    settings = get_settings()
-    key = settings.gemini_api_key.get_secret_value().strip() if settings.gemini_api_key else ""
-    if not key:
+    return GeminiLLM(_require_api_key(), get_settings().gemini_model)
+
+
+@lru_cache
+def get_embedder() -> Embedder:
+    return GeminiEmbedder(_require_api_key())
+
+
+def _create_client(api_key: str) -> genai.Client:
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(
+            timeout=60_000,  # milliseconds
+            # Busy (503) and rate-limit (429) errors are often temporary.
+            retry_options=types.HttpRetryOptions(
+                attempts=5,
+                initial_delay=2,
+                max_delay=30,
+                http_status_codes=[429, 500, 502, 503, 504],
+            ),
+        ),
+    )
+
+
+@contextmanager
+def _translate_errors() -> Iterator[None]:
+    """Turn Gemini and network errors into one error type for the rest of the app."""
+    try:
+        yield
+    except errors.APIError as exc:
+        raise LLMError(f"Gemini request failed with status {exc.code}") from exc
+    except httpx2.TransportError as exc:
+        raise LLMError("Could not reach Gemini") from exc
+
+
+def _require_api_key() -> str:
+    key = get_settings().gemini_api_key
+    if key is None or not key.get_secret_value().strip():
         raise LLMError("Set GEMINI_API_KEY in .env")
-    return GeminiLLM(key, settings.gemini_model)
+    return key.get_secret_value().strip()
