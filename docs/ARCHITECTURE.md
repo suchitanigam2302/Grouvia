@@ -196,8 +196,8 @@ erDiagram
 | Phase | Deliverable | Status |
 |---|---|---|
 | 1 | Architecture, project setup, database container, health checks | Done |
-| 2 | Tables, migrations, user and group services | Next |
-| 3 | One Personal Travel Agent with structured output, destination catalogue | |
+| 2 | Tables, migrations, user and group services | Done |
+| 3 | Preference collection, destination catalogue, one Personal Travel Agent with structured output | Next |
 | 4 | Persistent memory with pgvector and isolation tests | |
 | 5 | Parallel personal agents for any number of members | |
 | 6 | LangGraph negotiation loop with limited rounds | |
