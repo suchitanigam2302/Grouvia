@@ -4,17 +4,17 @@ A multi-agent system that helps a group agree on a trip. Each member is represen
 personal AI agent. The agents negotiate, and Python algorithms check budgets, constraints and
 fairness before the group approves the final itinerary.
 
-> **Status:** Phase 4 of 11 is complete. One personal agent turns a member's own words into
-> checked, priced trip proposals and remembers past trips. Negotiation between agents is not built
-> yet. See the
+> **Status:** Phase 5 of 11 is complete. Every member of a group gets a personal agent that makes
+> checked, priced trip proposals and remembers past trips. The agents run in parallel with
+> LangGraph, but do not negotiate yet. See the
 > [roadmap](docs/ARCHITECTURE.md#7-development-roadmap).
 
 ## Tech stack
 
 **In use:** Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL with pgvector, Gemini API,
-Docker Compose
+LangGraph, Docker Compose
 
-**Planned:** LangGraph, React + Vite
+**Planned:** React + Vite
 
 ## Run locally
 
@@ -33,13 +33,14 @@ uv run uvicorn app.main:app --reload --port 8001
 
 3. Open http://localhost:8001/docs.
 
-## Try the personal agent
+## Try the agents
 
 From `backend`:
 
 ```bash
 uv run python -m scripts.demo_personal_agent   # preferences to proposals
 uv run python -m scripts.demo_memory           # needs the database; removes its data
+uv run python -m scripts.demo_group            # one agent per member, in parallel
 ```
 
 Costs are approximate estimates in ₹, not live prices.
@@ -61,3 +62,4 @@ uv run pytest -m live                 # calls the real Gemini API
 - [Phase 2 notes](docs/phases/phase-02-database.md): tables, migrations, users and groups
 - [Phase 3 notes](docs/phases/phase-03-personal-agent.md): catalogue, preferences and the personal agent
 - [Phase 4 notes](docs/phases/phase-04-memory.md): embeddings, recall, privacy, and a measured fix
+- [Phase 5 notes](docs/phases/phase-05-parallel-agents.md): LangGraph, parallel agents and rate limits
