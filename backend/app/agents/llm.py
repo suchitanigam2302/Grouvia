@@ -118,7 +118,7 @@ def _translate_errors() -> Iterator[None]:
     try:
         yield
     except errors.APIError as exc:
-        raise LLMError(f"Gemini request failed with status {exc.code}") from exc
+        raise LLMError(f"Gemini request failed with status {exc.code}: {exc.message}") from exc
     except httpx2.TransportError as exc:
         raise LLMError("Could not reach Gemini") from exc
 

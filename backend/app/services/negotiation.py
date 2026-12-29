@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.agents.llm import Embedder, StructuredLLM
 from app.algorithms.fairness import Priorities, priorities_from_history
+from app.algorithms.group_rules import Members
 from app.catalogue import Catalogue
+from app.graph.itinerary_graph import create_itinerary
 from app.graph.negotiation_graph import best_plans, stream_negotiation
 from app.graph.state import AgentTask
 from app.models import (
@@ -24,8 +26,9 @@ from app.models.itinerary import VersionStatus
 from app.models.negotiation import RoundStatus
 from app.models.trip import ConstraintType, TripStatus
 from app.schemas.plan import Blocker, Conflict, RoundRecord, ScoredPlan, SharedProposal
-from app.services.errors import ConflictError
+from app.services.errors import ConflictError, NotFoundError
 from app.services.groups import list_members
+from app.services.itineraries import save_itinerary
 from app.services.memories import add_memories
 from app.services.trips import build_member_context, get_trip
 
@@ -35,11 +38,19 @@ HISTORY_TRIPS = 3  # older trips no longer affect priorities
 def prepare_agent_tasks(
     db: Session, embedder: Embedder, catalogue: Catalogue, trip_id: int, requester_id: int
 ) -> list[AgentTask]:
-    """Build one separate task per group member.
+    """Build one separate task per group member, including their memories.
 
     This runs before the parallel part, because a database session is not safe to share
     between threads.
     """
+    return [
+        AgentTask(user_id=user_id, context=add_memories(db, embedder, catalogue, user_id, context))
+        for user_id, context in load_members(db, trip_id, requester_id).items()
+    ]
+
+
+def load_members(db: Session, trip_id: int, requester_id: int) -> Members:
+    """Read every member's budget and preferences for a trip. Memories are not included."""
     trip = get_trip(db, trip_id, requester_id)
     members = list_members(db, trip.group_id, requester_id)
 
@@ -54,12 +65,7 @@ def prepare_agent_tasks(
     if missing:
         raise ConflictError(f"These members still need to set a budget: {', '.join(missing)}")
 
-    tasks = []
-    for member in members:
-        context = build_member_context(db, trip_id, member.user_id)
-        context = add_memories(db, embedder, catalogue, member.user_id, context)
-        tasks.append(AgentTask(user_id=member.user_id, context=context))
-    return tasks
+    return {m.user_id: build_member_context(db, trip_id, m.user_id) for m in members}
 
 
 def load_priorities(db: Session, group_id: int, user_ids: list[int]) -> Priorities:
@@ -95,6 +101,7 @@ class NegotiationResult(BaseModel):
     plans: list[ScoredPlan]
     conflicts: list[Conflict]
     blockers: list[Blocker]  # filled only when no destination suits everyone
+    version_id: int | None = None  # the itinerary, created only after consensus
 
 
 def run_negotiation(
@@ -107,7 +114,11 @@ def run_negotiation(
     max_rounds: int,
     max_concurrency: int,
 ) -> NegotiationResult:
-    """Negotiate one trip and save every round as soon as it ends."""
+    """Negotiate one trip and save every round as soon as it ends.
+
+    Consensus leads directly to an itinerary. Otherwise the group picks one of the plans with
+    choose_alternative.
+    """
     tasks = prepare_agent_tasks(db, embedder, catalogue, trip_id, requester_id)
     trip = get_trip(db, trip_id, requester_id)
     group_budget = trip.group_budget
@@ -138,6 +149,52 @@ def run_negotiation(
         )
         _set_trip_status(db, trip_id, TripStatus.FAILED)
         raise
+
+
+def choose_alternative(
+    db: Session,
+    llm: StructuredLLM,
+    catalogue: Catalogue,
+    trip_id: int,
+    requester_id: int,
+    plan_index: int,
+) -> ItineraryVersion:
+    """Create the itinerary for one of the plans offered after a negotiation without consensus."""
+    trip = get_trip(db, trip_id, requester_id)
+    last_round = db.scalar(
+        select(NegotiationRound)
+        .where(NegotiationRound.trip_id == trip_id)
+        .order_by(NegotiationRound.run_number.desc(), NegotiationRound.round_number.desc())
+        .limit(1)
+    )
+    if last_round is None or last_round.status is not RoundStatus.NO_CONSENSUS:
+        raise ConflictError("There are no alternatives to choose from")
+    if not 0 <= plan_index < len(last_round.plans):
+        raise NotFoundError("This alternative does not exist")
+
+    # Budgets or preferences may have changed since the negotiation, so load them again.
+    members = load_members(db, trip_id, requester_id)
+    plan = ScoredPlan.model_validate(last_round.plans[plan_index])
+    priorities = load_priorities(db, trip.group_id, list(members))
+    avoid = _saved_objections(db, trip_id, last_round.run_number)
+    group_budget, previous_status = trip.group_budget, trip.status
+    _claim_trip(db, trip_id)
+    try:
+        itinerary = create_itinerary(llm, catalogue, plan, members, group_budget, priorities, avoid)
+        return save_itinerary(db, catalogue, trip_id, itinerary["plan"], itinerary["items"])
+    except Exception:
+        db.rollback()
+        _set_trip_status(db, trip_id, previous_status)  # the group can pick another plan
+        raise
+
+
+def _saved_objections(db: Session, trip_id: int, run_number: int) -> set[str]:
+    contents = db.scalars(
+        select(AgentProposal.content)
+        .join(NegotiationRound)
+        .where(NegotiationRound.trip_id == trip_id, NegotiationRound.run_number == run_number)
+    )
+    return {i for content in contents for i in content.get("review", {}).get("objections", [])}
 
 
 def _run_and_save(
@@ -189,10 +246,25 @@ def _run_and_save(
     if not records:  # no destination suits everyone's hard constraints
         row.status = RoundStatus.NO_CONSENSUS
     plans = best_plans(records)
-    # Phase 8 will create the itinerary here and ask for approval.
-    _set_trip_status(db, trip_id, TripStatus.PLANNING if plans else TripStatus.FAILED)
+    consensus = bool(records) and records[-1].consensus
+    version_id = None
+    if consensus:
+        objections = {i for record in records for r in record.reviews for i in r.objections}
+        members = {t.user_id: t.context for t in tasks}
+        itinerary = create_itinerary(
+            llm, catalogue, plans[0], members, group_budget, priorities, objections
+        )
+        # This also changes the trip's status to "awaiting approval".
+        version_id = save_itinerary(
+            db, catalogue, trip_id, itinerary["plan"], itinerary["items"]
+        ).id
+    else:
+        # The last round keeps the final ranking, so choose_alternative uses the same order.
+        row.plans = [p.model_dump(mode="json") for p in plans]
+        _set_trip_status(db, trip_id, TripStatus.PLANNING if plans else TripStatus.FAILED)
     return NegotiationResult(
-        consensus=bool(records) and records[-1].consensus,
+        consensus=consensus,
+        version_id=version_id,
         plans=plans,
         conflicts=conflicts,
         blockers=blockers,

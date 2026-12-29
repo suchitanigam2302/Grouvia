@@ -42,17 +42,9 @@ MEMBERS = {
 }
 
 
-def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--lost-out", choices=MEMBERS, help="was unhappy on past trips")
-    lost_out = parser.parse_args().lost_out
-    settings, catalogue = get_settings(), get_catalogue()
-    names = list(MEMBERS)
-    places = {d.id: d.name for d in catalogue.destinations}
-    activities = {a.id: a.name for d in catalogue.destinations for a in d.activities}
+def make_tasks() -> list[AgentTask]:
     fields = ("category", "value", "sentiment", "weight", "is_hard")
-    tasks = [
+    return [
         AgentTask(
             user_id=i,
             context=MemberContext(
@@ -67,6 +59,18 @@ def main() -> None:
         )
         for i, (budget, preferences, memories) in enumerate(MEMBERS.values())
     ]
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--lost-out", choices=MEMBERS, help="was unhappy on past trips")
+    lost_out = parser.parse_args().lost_out
+    settings, catalogue = get_settings(), get_catalogue()
+    names = list(MEMBERS)
+    places = {d.id: d.name for d in catalogue.destinations}
+    activities = {a.id: a.name for d in catalogue.destinations for a in d.activities}
+    tasks = make_tasks()
 
     def show(plan) -> None:
         print(f"  {places[plan.destination_id]}, ₹{plan.cost_per_person:,} per person")

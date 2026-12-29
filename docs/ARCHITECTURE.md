@@ -44,8 +44,8 @@ Not every role needs an LLM.
 | **Group Negotiator** | Yes, to combine proposals | All proposals and conflicts | Runs each round and builds a candidate plan. Python routing decides whether to continue. |
 | **Conflict Resolver** | No | Options, members, objections | Detects opposite wishes, and searches every valid plan for the best compromises. |
 | **Fairness Evaluator** | No | Candidate plan, preferences, past scores | Calculates individual satisfaction, group satisfaction and fairness. |
-| **Itinerary Planner** | Yes | Agreed activities | Arranges activities into days. |
-| **Budget Optimizer** | No | Itinerary, budgets | Replaces or removes costly items until all budgets are met, losing as little satisfaction as possible. |
+| **Itinerary Planner** | Yes | Agreed activities | Chooses the day and ideal start of each activity. Python calculates the real times. |
+| **Budget Optimizer** | No | Chosen plan, current budgets | Repairs a plan that no longer fits, with as few changes as possible. |
 | **Feasibility Checker** | No | Itinerary | Checks time overlaps, travel time, day length and hard constraints. |
 
 The four "No" roles are deterministic graph nodes. In an interview, say so directly:
@@ -68,14 +68,16 @@ flowchart TD
     E --> F["Fairness Evaluator scores plan"]
     F -->|"one Send per member"| R["Personal Agents review the plan"]
     R -->|"no consensus, rounds left"| D
-    R -->|"consensus"| G["Itinerary Planner"]
+    R -->|"consensus"| I["Budget Optimizer"]
+    G["Itinerary Planner"]
     R -->|"no rounds left, or no better plan exists"| H["Pick best feasible alternatives"]
-    G --> I["Budget Optimizer"]
-    I --> J["Feasibility Checker"]
-    J -->|"fixable, retries left"| G
+    I --> G
+    G --> J["Feasibility Checker"]
+    J -->|"problems, retry left"| G
     J -->|"valid"| K["Save version, ask for approval"]
-    J -->|"no retries left"| H
-    H --> K
+    J -->|"no retry left"| P["Python schedule"]
+    P --> K
+    H -->|"a member picks one"| I
     K -->|"change requested: new run"| A
     K -->|"everyone approved"| L["Finalized"]
 ```
@@ -207,8 +209,8 @@ erDiagram
 | 5 | Parallel personal agents for any number of members | Done |
 | 6 | LangGraph negotiation loop, individual and group scores | Done |
 | 7 | Conflict resolution, fairness across trips, better alternatives | Done |
-| 8 | Itinerary generation, budget optimizing, feasibility checks | Next |
-| 9 | FastAPI endpoints and login | |
+| 8 | Itinerary generation, budget optimizing, feasibility checks | Done |
+| 9 | FastAPI endpoints and login | Next |
 | 10 | React frontend and approval workflow | |
 | 11 | End-to-end tests, evaluation, documentation, deployment | |
 

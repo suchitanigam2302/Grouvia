@@ -9,6 +9,7 @@ from app.agents.plan_review import review_plan
 from app.algorithms import satisfaction
 from app.algorithms.group_rules import score_plan
 from app.catalogue import get_catalogue
+from app.graph.itinerary_graph import NoFeasibleItineraryError
 from app.graph.negotiation_graph import best_plans, share, stream_negotiation
 from app.graph.state import AgentResult, AgentTask
 from app.models import (
@@ -20,13 +21,15 @@ from app.models import (
     Trip,
 )
 from app.schemas.group import GroupCreate, GroupMemberAdd
+from app.schemas.itinerary import ItineraryDraft
 from app.schemas.plan import PlanDraft, PlanDrafts, ReviewDraft
 from app.schemas.proposal import PersonalProposal, PricedChoice, ProposalDraft
 from app.schemas.trip import BudgetInput, TripCreate
-from app.services.errors import ConflictError
+from app.services.errors import ConflictError, NotFoundError
 from app.services.groups import add_member, create_group
+from app.services.itineraries import get_latest_itinerary
 from app.services.memories import remember
-from app.services.negotiation import load_priorities, run_negotiation
+from app.services.negotiation import choose_alternative, load_priorities, run_negotiation
 from app.services.preferences import save_preference
 from app.services.trips import create_trip, set_budget
 from tests.helpers import FakeEmbedder, choice, member, pref
@@ -58,6 +61,14 @@ class NegotiationLLM:
         if output_type is PlanDrafts:
             self.negotiator_prompts.append(prompt)
             return output_type(plans=self.plans.pop(0))
+        if output_type is ItineraryDraft:
+            activities = json.loads(prompt)["activities"]
+            return output_type(
+                items=[
+                    {"day_number": day, "activity_id": a["activity_id"], "start_time": "09:00"}
+                    for day, a in enumerate(activities, start=1)
+                ]
+            )
         memories = json.loads(prompt)["member"]["memories"]
         found = [{"memory": m, "activity_id": a} for m in memories for a in self.objections]
         return ReviewDraft(objections=found, requests=["invented"], gives_up=[])
@@ -308,7 +319,79 @@ def test_every_round_is_saved_without_private_text(db, saved_trip):
     saved = db.scalars(select(AgentProposal).order_by(AgentProposal.id)).all()
     assert [sorted(p.content) for p in saved] == [["proposal", "review"]] * 2 + [["review"]] * 2
     assert SEASICK not in json.dumps([p.content for p in saved] + [r.plans for r in rows])
-    assert db.get(Trip, trip.id).status == "planning"
+    assert db.get(Trip, trip.id).status == "awaiting_approval"
+
+
+@pytest.mark.integration
+def test_consensus_creates_an_itinerary_that_needs_everyones_approval(db, saved_trip):
+    asha, trip = saved_trip
+
+    result = run(db, NegotiationLLM([[GOOD]]), trip, asha)
+
+    version, items = get_latest_itinerary(db, trip.id, asha.id)
+    assert (version.id, version.version_number) == (result.version_id, 1)
+    assert {i.activity_id for i in items} == set(GOOD["activity_ids"])
+    assert version.total_cost == 2 * result.plans[0].cost_per_person
+    approvals = db.scalars(select(ItineraryApproval)).all()
+    assert [a.status for a in approvals] == ["pending", "pending"]
+    assert {float(a.satisfaction_score) for a in approvals} == {
+        s.satisfaction for s in result.plans[0].member_scores
+    }
+
+
+@pytest.mark.integration
+def test_new_itinerary_replaces_the_old_proposal(db, saved_trip):
+    asha, trip = saved_trip
+
+    run(db, NegotiationLLM([[GOOD]]), trip, asha)
+    run(db, NegotiationLLM([[GOOD]]), trip, asha)
+
+    query = select(ItineraryVersion).order_by(ItineraryVersion.version_number)
+    assert [(v.version_number, v.status) for v in db.scalars(query)] == [
+        (1, "superseded"),
+        (2, "proposed"),
+    ]
+
+
+@pytest.mark.integration
+def test_group_can_choose_an_alternative_without_consensus(db, saved_trip, no_agreement_possible):
+    asha, trip = saved_trip
+    llm = NegotiationLLM([[GOOD], [GOOD]])
+    result = run(db, llm, trip, asha)
+    assert (result.consensus, result.version_id, trip.status) == (False, None, "planning")
+
+    with pytest.raises(NotFoundError):
+        choose_alternative(db, llm, CATALOGUE, trip.id, asha.id, 99)
+    choose_alternative(db, llm, CATALOGUE, trip.id, asha.id, 1)
+
+    _, items = get_latest_itinerary(db, trip.id, asha.id)
+    assert {i.activity_id for i in items} == set(result.plans[1].activity_ids)
+    assert trip.status == "awaiting_approval"
+
+
+@pytest.mark.integration
+def test_alternative_that_no_longer_fits_leaves_the_trip_usable(
+    db, saved_trip, no_agreement_possible
+):
+    asha, trip = saved_trip
+    llm = NegotiationLLM([[GOOD], [GOOD]])
+    run(db, llm, trip, asha)
+    set_budget(db, trip.id, asha.id, BudgetInput(amount=100))
+
+    with pytest.raises(NoFeasibleItineraryError):
+        choose_alternative(db, llm, CATALOGUE, trip.id, asha.id, 0)
+
+    assert trip.status == "planning"
+
+
+@pytest.mark.integration
+def test_no_alternative_can_be_chosen_after_consensus(db, saved_trip):
+    asha, trip = saved_trip
+    llm = NegotiationLLM([[GOOD]])
+    run(db, llm, trip, asha)
+
+    with pytest.raises(ConflictError):
+        choose_alternative(db, llm, CATALOGUE, trip.id, asha.id, 0)
 
 
 @pytest.mark.integration

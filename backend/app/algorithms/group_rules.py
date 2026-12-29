@@ -11,6 +11,7 @@ from app.algorithms.proposal_rules import (
     hours_per_day,
 )
 from app.algorithms.satisfaction import group_satisfaction, score_member
+from app.algorithms.scheduling import schedule_with_python
 from app.catalogue import Activity, Catalogue, Destination
 from app.models.preference import PreferenceCategory, Sentiment
 from app.schemas.plan import Conflict, PlanDraft, ScoredPlan
@@ -58,6 +59,11 @@ def spending_limit(members: Members, group_budget: Decimal | None) -> Decimal:
 
 
 def activity_hours_limit(members: Members) -> float:
+    """Activity hours for the whole trip."""
+    return hours_per_day_limit(members) * trip_days(members)
+
+
+def hours_per_day_limit(members: Members) -> float:
     """The average pace of the group, but never above a member's hard limit."""
     per_member = [hours_per_day(m.preferences) for m in members.values()]
     hard = [
@@ -65,7 +71,7 @@ def activity_hours_limit(members: Members) -> float:
         for m in members.values()
         if hard_values(m, PreferenceCategory.PACE, Sentiment.LIKE)
     ]
-    return min([sum(per_member) / len(per_member), *hard]) * trip_days(members)
+    return min([sum(per_member) / len(per_member), *hard])
 
 
 def required_tags(members: Members) -> set[str]:
@@ -101,6 +107,13 @@ def find_plan_problems(
     hours_limit = activity_hours_limit(members)
     if hours > hours_limit:
         problems.append(f"{destination.id}: {hours} hours, but the limit is {hours_limit:.1f}.")
+    if not problems and not schedule_with_python(
+        activities, trip_days(members), hours_per_day_limit(members)
+    ):
+        problems.append(
+            f"{destination.id}: these activities do not fit into {trip_days(members)} days with "
+            "their opening hours and travel times. Use fewer, or some that are closer together."
+        )
     return problems
 
 
