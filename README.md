@@ -1,4 +1,4 @@
-# TravelSync AI
+# Grouvia
 
 A multi-agent system that helps a group agree on a trip. Each member is represented by a
 personal AI agent. The agents negotiate, and Python algorithms check budgets, constraints and
