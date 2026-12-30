@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 
 import { api } from '../api/client'
 import { AuthScene } from '../components/AuthScene'
@@ -11,6 +11,7 @@ import { useApi } from '../hooks/useApi'
 
 export function Register() {
   const { user, login } = useAuth()
+  const location = useLocation()
   const options = useApi('/auth/options')
   const submit = useAction(async (form) => {
     const { name, email, password } = Object.fromEntries(form)
@@ -18,7 +19,7 @@ export function Register() {
     await login(email, password)
   })
   // A new agent knows nothing yet, so start with the preferences.
-  if (user) return <Navigate to="/profile" replace />
+  if (user) return <Navigate to={location.state?.from ?? '/profile'} replace />
 
   return (
     <AuthScene
@@ -45,6 +46,7 @@ export function Register() {
           name="email"
           type="email"
           autoComplete="username"
+          defaultValue={location.state?.email}
           required
         />
         <IconField
@@ -64,7 +66,10 @@ export function Register() {
       </form>
       <GoogleLogin clientId={options.data?.google_client_id} />
       <p className="auth-switch">
-        Already registered? <Link to="/login">Log in</Link>
+        Already registered?{' '}
+        <Link to="/login" state={location.state}>
+          Log in
+        </Link>
       </p>
     </AuthScene>
   )

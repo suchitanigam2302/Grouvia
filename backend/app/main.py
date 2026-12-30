@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api import auth, groups, health, me, trips
+from app.api import auth, groups, health, invitations, me, trips
 from app.api.errors import add_error_handlers
 from app.catalogue import Catalogue, get_catalogue
 from app.core.config import get_settings
@@ -34,7 +34,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="TravelSync AI", version="0.1.0", lifespan=lifespan)
 add_error_handlers(app)
-for module in (health, auth, groups, me, trips):
+for module in (health, auth, groups, invitations, me, trips):
     app.include_router(module.router)
 
 

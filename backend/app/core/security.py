@@ -8,8 +8,9 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
 ALGORITHM = "HS256"
-# Marks reset links, so a link is never accepted as a login or the other way round.
+# Mark what a link is for, so a link is never accepted as a login or the other way round.
 RESET = "password-reset"
+INVITE = "group-invitation"
 _hasher = PasswordHasher()
 
 
@@ -46,6 +47,15 @@ def create_reset_token(user_id: int, version: int, secret: str, lifetime: timede
 
 def read_reset_token(token: str, secret: str) -> TokenOwner | None:
     return _read(token, secret, audience=RESET)
+
+
+def create_invite_token(invitation_id: int, secret: str, lifetime: timedelta) -> str:
+    return _create({"sub": str(invitation_id), "aud": INVITE}, secret, lifetime)
+
+
+def read_invite_token(token: str, secret: str) -> int | None:
+    found = _read(token, secret, audience=INVITE)
+    return found.user_id if found else None
 
 
 def _create(claims: dict, secret: str, lifetime: timedelta) -> str:

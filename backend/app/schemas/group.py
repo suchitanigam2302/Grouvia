@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas.user import NormalizedEmail
 
@@ -11,3 +11,7 @@ class GroupCreate(BaseModel):
 
 class GroupMemberAdd(BaseModel):
     email: NormalizedEmail
+
+
+class InvitationLink(BaseModel):
+    token: str = Field(min_length=1, max_length=2048)

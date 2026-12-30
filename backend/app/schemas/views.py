@@ -49,6 +49,24 @@ class MemberView(BaseModel):
     role: GroupRole
 
 
+class AddedView(BaseModel):
+    """False means that the person has no account yet and received an invitation."""
+
+    joined: bool
+
+
+class InvitationView(View):
+    id: int
+    email: str
+    sent_at: datetime
+
+
+class InvitationPreview(BaseModel):
+    group_name: str
+    invited_by: str
+    email: str
+
+
 class TripView(View):
     id: int
     group_id: int

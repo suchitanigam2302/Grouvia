@@ -53,7 +53,7 @@ def test_migration_can_be_undone_and_reapplied(test_engine):
         connection.rollback()
         command.upgrade(alembic_config(connection), "head")
     with test_engine.connect() as connection:
-        assert len(inspect(connection).get_table_names()) == 14  # 13 tables + alembic_version
+        assert len(inspect(connection).get_table_names()) == 15  # 14 tables + alembic_version
 
 
 def test_duplicate_permanent_preference_is_rejected(db, make_user):

@@ -18,6 +18,15 @@ async function register(context, name, wishes) {
   return { page, email }
 }
 
+async function linkFromEmail(page, address) {
+  let link
+  await expect(async () => {
+    const emails = await (await page.request.get('/api/test/emails')).json()
+    link = emails.findLast((e) => e.to === address).text.match(/http\S+/)[0]
+  }).toPass()
+  return link
+}
+
 async function setBudget(page, trip, amount) {
   await page.goto(`${trip}/members`)
   await page.getByLabel('Amount in ₹').fill(amount)
@@ -137,12 +146,7 @@ test('a forgotten password is replaced with the link from the email', async ({ c
   await page.getByRole('button', { name: 'Send link' }).click()
   await expect(page.getByText(/a link is on its way/)).toBeVisible()
 
-  let link
-  await expect(async () => {
-    const emails = await (await page.request.get('/api/test/emails')).json()
-    link = emails.find((e) => e.to === email).text.match(/http\S+/)[0]
-  }).toPass()
-  await page.goto(link)
+  await page.goto(await linkFromEmail(page, email))
   await page.getByLabel(/^Password/).fill('a-new-password')
   await page.getByRole('button', { name: 'Save password' }).click()
   await expect(page.getByText(/new password is saved/)).toBeVisible()
@@ -175,4 +179,31 @@ test('Google login creates an account', async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('button', { name: 'Continue with Google' }).click()
   await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
+})
+
+test('a friend without an account joins through the invitation email', async ({ context }) => {
+  const { page: asha } = await register(context, 'Asha', 'I love nature')
+  await asha.goto('/groups/new')
+  await asha.getByLabel('Group name').fill('Goa friends')
+  await asha.getByRole('button', { name: 'Create group' }).click()
+  const address = `zoya-${Date.now()}@example.com`
+  await asha.getByLabel(/by email/).fill(address)
+  await asha.getByRole('button', { name: 'Add member' }).click()
+  await expect(asha.getByText(/we sent an invitation/)).toBeVisible()
+  await expect(asha.getByText('Invited', { exact: true })).toBeVisible()
+
+  const zoya = await context.newPage()
+  await zoya.goto(await linkFromEmail(zoya, address))
+  await expect(zoya.getByText('Goa friends')).toBeVisible()
+  await zoya.getByRole('link', { name: 'Create an account' }).click()
+  await expect(zoya.getByLabel('Email')).toHaveValue(address)
+  await zoya.getByLabel('Name').fill('Zoya')
+  await zoya.getByLabel(/^Password/).fill('password-for-tests')
+  await zoya.getByRole('button', { name: 'Create account' }).click()
+  await zoya.getByRole('button', { name: 'Join as Zoya' }).click()
+  await expect(zoya.getByRole('heading', { name: 'Goa friends' })).toBeVisible()
+
+  await asha.reload()
+  await expect(asha.locator('.row-title', { hasText: 'Zoya' })).toBeVisible()
+  await expect(asha.getByText('Invited', { exact: true })).toBeHidden()
 })

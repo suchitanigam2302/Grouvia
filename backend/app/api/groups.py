@@ -1,11 +1,19 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, BackgroundTasks, status
 
-from app.api.deps import DB, CurrentUser
-from app.models import Group, GroupMember, Trip
+from app.api.deps import DB, CurrentUser, Mail
+from app.core.config import get_settings
+from app.models import Group, GroupInvitation, GroupMember, Trip
 from app.schemas.group import GroupCreate, GroupMemberAdd
 from app.schemas.trip import TripCreate
-from app.schemas.views import GroupView, MemberView, SharedMemoryView, TripView
-from app.services import groups, trips
+from app.schemas.views import (
+    AddedView,
+    GroupView,
+    InvitationView,
+    MemberView,
+    SharedMemoryView,
+    TripView,
+)
+from app.services import groups, invitations, trips
 from app.services.memories import list_shared_memories
 
 router = APIRouter(prefix="/groups", tags=["groups"])
@@ -27,8 +35,31 @@ def list_members(db: DB, user: CurrentUser, group_id: int) -> list[MemberView]:
 
 
 @router.post("/{group_id}/members", status_code=status.HTTP_201_CREATED)
-def add_member(db: DB, user: CurrentUser, group_id: int, data: GroupMemberAdd) -> MemberView:
-    return _member_view(groups.add_member(db, group_id, user.id, data))
+def add_member(
+    db: DB,
+    user: CurrentUser,
+    group_id: int,
+    data: GroupMemberAdd,
+    mailer: Mail,
+    background: BackgroundTasks,
+) -> AddedView:
+    """Adds a registered user. Anyone else gets an email with a link to join."""
+    settings = get_settings()
+    member = invitations.add_or_invite(db, group_id, user, data, mailer, settings)
+    if member is not None and mailer is not None:
+        email = invitations.added_email(member, user, settings)
+        background.add_task(invitations.send_quietly, mailer, email)
+    return AddedView(joined=member is not None)
+
+
+@router.get("/{group_id}/invitations", response_model=list[InvitationView])
+def list_invitations(db: DB, user: CurrentUser, group_id: int) -> list[GroupInvitation]:
+    return invitations.list_invitations(db, group_id, user.id)
+
+
+@router.delete("/{group_id}/invitations/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_invitation(db: DB, user: CurrentUser, group_id: int, invitation_id: int) -> None:
+    invitations.cancel_invitation(db, group_id, user.id, invitation_id)
 
 
 @router.get("/{group_id}/shared-memories")

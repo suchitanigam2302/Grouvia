@@ -23,3 +23,7 @@ class WrongPasswordError(ServiceError):
 
 class InvalidLinkError(ServiceError):
     pass
+
+
+class EmailError(ServiceError):
+    pass

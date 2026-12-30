@@ -10,6 +10,7 @@ fairness before the group approves the final itinerary.
 - **Negotiation in rounds** with LangGraph: agents propose, object, ask and give up.
 - **The LLM proposes, Python decides.** Every score, budget and schedule is calculated by code.
 - **Fairness.** One unhappy member lowers the group score, and members who lost out before get priority.
+- **Invitations by email.** Friends without an account get a link to join the group.
 - **Approval by everyone.** A change request starts a new negotiation.
 
 ## Does it work?
@@ -115,5 +116,5 @@ It has not been deployed publicly.
 - [Phase 9 notes](docs/phases/phase-09-api.md): login, background work, approvals and the API
 - [Phase 10 notes](docs/phases/phase-10-frontend.md): React pages, hooks, polling and token storage
 - [Phase 11 notes](docs/phases/phase-11-quality.md): browser tests, evaluation, CI and deployment
-- [Login notes](docs/phases/login-google-and-reset.md): Google login, password reset and their setup
+- [Login notes](docs/phases/login-google-and-reset.md): Google login, password reset, invitations and their setup
 - [Evaluation](docs/EVALUATION.md): comparison with simpler systems

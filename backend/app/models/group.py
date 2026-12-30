@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, enum_column
@@ -40,3 +41,18 @@ class GroupMember(IdMixin, CreatedAtMixin, Base):
 
     group: Mapped[Group] = relationship(back_populates="members")
     user: Mapped[User] = relationship(back_populates="memberships")
+
+
+class GroupInvitation(IdMixin, CreatedAtMixin, Base):
+    """An email that was sent to somebody without an account. Deleted when they join."""
+
+    __tablename__ = "group_invitations"
+    __table_args__ = (UniqueConstraint("group_id", "email"),)
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
+    email: Mapped[str] = mapped_column(String(320))
+    invited_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    group: Mapped[Group] = relationship()
+    inviter: Mapped[User] = relationship()

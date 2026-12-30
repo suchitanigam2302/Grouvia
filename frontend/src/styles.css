@@ -375,6 +375,10 @@ button.link:hover:not(:disabled) {
   flex: 1 1 6rem;
   font-weight: 600;
 }
+.invited {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
 .grow {
   flex: 1 1 12rem;
 }

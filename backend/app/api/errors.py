@@ -9,6 +9,7 @@ from app.agents.llm import UNAVAILABLE_MESSAGE, LLMError
 from app.graph.itinerary_graph import NoFeasibleItineraryError
 from app.services.errors import (
     ConflictError,
+    EmailError,
     InvalidLinkError,
     NotFoundError,
     PermissionDeniedError,
@@ -22,6 +23,7 @@ STATUS_CODES = {
     PermissionDeniedError: status.HTTP_403_FORBIDDEN,
     ConflictError: status.HTTP_409_CONFLICT,
     WrongPasswordError: status.HTTP_401_UNAUTHORIZED,
+    EmailError: status.HTTP_503_SERVICE_UNAVAILABLE,
     InvalidLinkError: status.HTTP_400_BAD_REQUEST,
     NoFeasibleItineraryError: status.HTTP_409_CONFLICT,
 }

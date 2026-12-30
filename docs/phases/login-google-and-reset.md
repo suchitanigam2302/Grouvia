@@ -1,6 +1,6 @@
-# Google login and forgotten passwords
+# Google login, forgotten passwords and invitations
 
-**Goal:** members can log in with Google, and can choose a new password when they forget the old one.
+**Goal:** members can log in with Google, and can choose a new password when they forget the old one. Friends without an account can be invited by email.
 
 ## Set up Google login
 
@@ -50,6 +50,21 @@ After a password reset the email is proven, so a Gmail account connects directly
 3. The token contains the member's `session_version`. Saving the new password raises that number. This makes the link
    work once and ends all older logins, also those of a thief.
 
+## How invitations work
+
+1. The group owner adds an email address. A registered friend joins directly and gets an email with the news.
+2. Anyone else gets an email with a link. The group page shows them as *Invited* until they join, and the owner can cancel.
+3. The link opens `/invite`, where the friend registers or logs in, and then joins. It works once, for 7 days.
+
+**Why does registering with the invited address not add the friend automatically?** Registration does not check emails.
+A stranger could register your friend's address and see the group. Only the link proves who received the email.
+
+Limits against misuse: one email per minute for each address, and 20 open invitations per group. A public service also
+needs a daily limit for each member.
+
+**The link starts with `APP_URL`.** With `http://localhost:5174` it opens only on your own computer. Friends can use it
+after you deploy the app and set `APP_URL` to its public address.
+
 ## Why these choices
 
 | Choice | Alternative and why not |
@@ -71,6 +86,8 @@ real Google button needs a manual check after you set a client ID**. Emails were
 |---|---|
 | No Google button | `GOOGLE_CLIENT_ID` is empty, the API was not restarted, or the value is wrong. It must end with `.apps.googleusercontent.com`. A value that starts with `GOCSPX-` is the client secret. |
 | "The given origin is not allowed" in the browser console | Add the exact address, with port, as an authorized JavaScript origin. Changes can take some minutes. |
+| An invitation arrived, but the link does not open | `APP_URL` is still `localhost`. See above. |
+| "The invitation could not be sent" | Check the `SMTP_*` values. Gmail needs an app password. The API log has the reason. |
 | No email | Look at http://localhost:8035 and in the API log. Wait one minute before you ask again. |
 | `column users.google_id does not exist` | Run `uv run alembic upgrade head`. |
 | `port is already allocated` for the `mail` service | Change its ports in `docker-compose.yml`, and `SMTP_PORT` in `.env`. |

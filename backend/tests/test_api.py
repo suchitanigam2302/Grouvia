@@ -10,6 +10,7 @@ from app.agents.preference_analyzer import ExtractedPreferences
 from app.agents.reflection import Reflection
 from app.algorithms import satisfaction
 from app.api.deps import get_session_factory
+from app.core.email import get_mailer
 from app.db.session import get_db
 from app.main import app
 from app.models import NegotiationRound, Trip
@@ -19,7 +20,7 @@ from tests.test_negotiation import NegotiationLLM, plan
 
 pytestmark = pytest.mark.integration
 
-PUBLIC = {"/health", "/health/db", "/catalogue", "/auth/options"} | {
+PUBLIC = {"/health", "/health/db", "/catalogue", "/auth/options", "/invitations/preview"} | {
     f"/auth/{name}" for name in ("register", "login", "google", "forgot-password", "reset-password")
 }
 DATES = {"start_date": "2027-01-01", "end_date": "2027-01-04"}
@@ -64,6 +65,7 @@ def client(db, llm):
         get_session_factory: lambda: lambda: nullcontext(db),
         get_llm: lambda: llm,
         get_embedder: FakeEmbedder,
+        get_mailer: lambda: None,  # never send real emails
     }
     # Not used as a context manager, so the startup code does not touch the real database.
     yield TestClient(app)

@@ -6,6 +6,7 @@ import { CreateTrip } from './pages/CreateTrip'
 import { Dashboard } from './pages/Dashboard'
 import { ForgotPassword } from './pages/ForgotPassword'
 import { Group } from './pages/Group'
+import { Invitation } from './pages/Invitation'
 import { Login } from './pages/Login'
 import { NotFound } from './pages/NotFound'
 import { Profile } from './pages/Profile'
@@ -23,6 +24,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/invite" element={<Invitation />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       {/* Layout sends visitors who are not logged in to the login page. */}

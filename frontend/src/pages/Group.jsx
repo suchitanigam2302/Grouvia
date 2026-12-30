@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { api } from '../api/client'
@@ -17,16 +18,26 @@ export function Group() {
   const members = useApi(`/groups/${groupId}/members`)
   const trips = useApi(`/groups/${groupId}/trips`)
   const memories = useApi(`/groups/${groupId}/shared-memories`)
+  const isOwner = members.data?.some((m) => m.user_id === user.id && m.role === 'owner')
+  const invitations = useApi(isOwner ? `/groups/${groupId}/invitations` : null)
+  const [invited, setInvited] = useState(null)
+  const cancel = useAction(async (id) => {
+    await api.delete(`/groups/${groupId}/invitations/${id}`)
+    setInvited(null)
+    await invitations.reload()
+  })
   const add = useAction(async (form) => {
-    await api.post(`/groups/${groupId}/members`, { email: form.elements.email.value })
+    const email = form.elements.email.value
+    setInvited(null)
+    const { joined } = await api.post(`/groups/${groupId}/members`, { email })
     form.reset()
-    await members.reload()
+    if (!joined) setInvited(email)
+    await Promise.all([members.reload(), invitations.reload()])
   })
 
   if (members.error && !members.data) return <Problem error={members.error} />
   if (!members.data || !groups.data) return <Loading />
   const group = groups.data.find((g) => g.id === Number(groupId))
-  const isOwner = members.data.some((m) => m.user_id === user.id && m.role === 'owner')
   const nameOf = (id) => members.data.find((m) => m.user_id === id)?.name
 
   return (
@@ -55,6 +66,21 @@ export function Group() {
               {m.role === 'owner' && <span className="muted">Owner</span>}
             </li>
           ))}
+          {invitations.data?.map((invitation) => (
+            <li key={`invitation-${invitation.id}`}>
+              <span className="row-title invited">{invitation.email}</span>
+              <span className="badge pending">Invited</span>
+              <button
+                type="button"
+                className="link"
+                aria-label={`Cancel the invitation of ${invitation.email}`}
+                disabled={cancel.busy}
+                onClick={() => cancel.run(invitation.id)}
+              >
+                Cancel
+              </button>
+            </li>
+          ))}
         </ul>
         {isOwner ? (
           <form
@@ -65,17 +91,27 @@ export function Group() {
             }}
           >
             <label>
-              Add a registered member by email
+              Add a friend by email
               <input name="email" type="email" required />
             </label>
             <button type="submit" className="secondary" disabled={add.busy}>
-              Add member
+              {add.busy ? 'Sending…' : 'Add member'}
             </button>
           </form>
         ) : (
           <p className="muted">Only the owner can add members.</p>
         )}
-        <Problem error={add.error} />
+        {isOwner && (
+          <p className="muted">
+            Friends without an account get an email with a link to join. It works for 7 days.
+          </p>
+        )}
+        {invited && (
+          <p className="success" role="status">
+            {invited} has no account yet, so we sent an invitation.
+          </p>
+        )}
+        <Problem error={add.error ?? cancel.error ?? invitations.error} />
       </section>
       {memories.data?.length > 0 && (
         <section>

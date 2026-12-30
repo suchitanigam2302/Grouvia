@@ -35,6 +35,7 @@ export function Login() {
           name="email"
           type="email"
           autoComplete="username"
+          defaultValue={location.state?.email}
           required
         />
         <IconField
@@ -57,7 +58,10 @@ export function Login() {
       </form>
       <GoogleLogin clientId={options.data?.google_client_id} />
       <p className="auth-switch">
-        New here? <Link to="/register">Create an account</Link>
+        New here?{' '}
+        <Link to="/register" state={location.state}>
+          Create an account
+        </Link>
       </p>
     </AuthScene>
   )
