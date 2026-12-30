@@ -9,7 +9,7 @@ async function register(context, name, wishes) {
   await page.goto('/register')
   await page.getByLabel('Name').fill(name)
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill('password-for-tests')
+  await page.getByLabel(/^Password/).fill('password-for-tests')
   await page.getByRole('button', { name: 'Create account' }).click()
   await page.getByLabel(/own words/).fill(wishes)
   await page.getByRole('button', { name: 'Find my preferences' }).click()

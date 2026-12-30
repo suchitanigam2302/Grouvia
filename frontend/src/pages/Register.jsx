@@ -1,7 +1,9 @@
 import { Link, Navigate } from 'react-router-dom'
 
 import { api } from '../api/client'
+import { AuthScene } from '../components/AuthScene'
 import { Problem } from '../components/Feedback'
+import { IconField } from '../components/IconField'
 import { useAuth } from '../context/AuthContext'
 import { useAction } from '../hooks/useAction'
 
@@ -16,42 +18,50 @@ export function Register() {
   if (user) return <Navigate to="/profile" replace />
 
   return (
-    <main className="auth">
-      <h1>Create your account</h1>
-      <p>You also get a personal travel agent that learns what you like.</p>
+    <AuthScene
+      title="Create your account"
+      intro="You also get a personal travel agent that learns what you like."
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault()
           submit.run(new FormData(event.currentTarget))
         }}
       >
-        <label>
-          Name
-          <input name="name" autoComplete="name" maxLength={100} required />
-        </label>
-        <label>
-          Email
-          <input name="email" type="email" autoComplete="username" required />
-        </label>
-        <label>
-          Password (at least 8 characters)
-          <input
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-        </label>
+        <IconField
+          label="Name"
+          icon="user"
+          name="name"
+          autoComplete="name"
+          maxLength={100}
+          required
+        />
+        <IconField
+          label="Email"
+          icon="mail"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+        />
+        <IconField
+          label="Password (at least 8 characters)"
+          icon="lock"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={8}
+          maxLength={128}
+          required
+        />
         <Problem error={submit.error} />
         <button type="submit" disabled={submit.busy}>
           Create account
         </button>
       </form>
-      <p>
+      <p className="auth-switch">
         Already registered? <Link to="/login">Log in</Link>
       </p>
-    </main>
+    </AuthScene>
   )
 }

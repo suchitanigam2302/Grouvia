@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { Avatar } from '../../components/Avatar'
 import { Empty, Loading } from '../../components/Feedback'
 import { ScoreBars } from '../../components/ScoreBars'
 import { useCatalogue } from '../../context/CatalogueContext'
@@ -32,10 +33,20 @@ export function Negotiation() {
       <p className="live" role="status">
         {status === 'negotiating' ? <strong>{currentStep(rounds.at(-1))}</strong> : null}
         {(status === 'awaiting_approval' || status === 'finalized') && (
-          <Link to="../itinerary">Open the itinerary</Link>
+          <Link to="../itinerary" className="button">
+            Open the itinerary
+          </Link>
         )}
-        {status === 'planning' && <Link to="../results">Choose one of the plans</Link>}
-        {status === 'failed' && <Link to="../results">See what went wrong</Link>}
+        {status === 'planning' && (
+          <Link to="../results" className="button">
+            Choose one of the plans
+          </Link>
+        )}
+        {status === 'failed' && (
+          <Link to="../results" className="button">
+            See what went wrong
+          </Link>
+        )}
       </p>
       <ol className="rounds">
         {rounds.map((round) => (
@@ -91,7 +102,10 @@ function Round({ round }) {
           <ul className="agents">
             {agents.map(({ user_id: id, proposal }) => (
               <li key={id}>
-                <strong>{nameOf(id)}’s agent</strong>
+                <strong className="with-avatar">
+                  <Avatar id={id} name={nameOf(id)} />
+                  {nameOf(id)}’s agent
+                </strong>
                 {!proposal && <span className="muted">Thinking…</span>}
                 {proposal?.problem && <span className="waiting">{proposal.problem}</span>}
                 {proposal?.choices.map((choice) => (
@@ -129,7 +143,10 @@ function Round({ round }) {
           <ul className="agents">
             {agents.map(({ user_id: id, review }) => (
               <li key={id}>
-                <strong>{nameOf(id)}’s agent</strong>
+                <strong className="with-avatar">
+                  <Avatar id={id} name={nameOf(id)} />
+                  {nameOf(id)}’s agent
+                </strong>
                 <Review review={review} ended={round.status !== 'in_progress'} />
               </li>
             ))}

@@ -34,7 +34,7 @@ export function Itinerary() {
 
   return (
     <>
-      <section className="plain">
+      <section className="start">
         <h2>
           {destinationOfActivity(itinerary.items[0]?.activity_id)}, version{' '}
           {itinerary.version_number}

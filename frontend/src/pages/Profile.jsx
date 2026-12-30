@@ -1,5 +1,7 @@
 import { api } from '../api/client'
+import { Mascot } from '../components/Art'
 import { Loading, Problem } from '../components/Feedback'
+import { PageHead } from '../components/PageHead'
 import { PreferenceEditor } from '../components/PreferenceEditor'
 import { useAction } from '../hooks/useAction'
 import { useApi } from '../hooks/useApi'
@@ -7,7 +9,11 @@ import { useApi } from '../hooks/useApi'
 export function Profile() {
   return (
     <>
-      <h1>My profile</h1>
+      <PageHead
+        title="My profile"
+        intro="The more your agent knows, the better it speaks for you."
+        art={<Mascot />}
+      />
       <section>
         <h2>What I like</h2>
         <p className="muted">Used for every trip. Members of your groups can see these.</p>

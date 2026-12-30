@@ -1,6 +1,8 @@
+import { Suitcase } from './Art'
+
 export function Loading({ children = 'Loading…' }) {
   return (
-    <p className="muted" role="status">
+    <p className="loading" role="status">
       {children}
     </p>
   )
@@ -18,6 +20,7 @@ export function Problem({ error }) {
 export function Empty({ title, children }) {
   return (
     <div className="empty">
+      <Suitcase />
       <h2>{title}</h2>
       {children}
     </div>

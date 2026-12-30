@@ -1,6 +1,8 @@
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom'
 
+import { Plane } from '../../components/Art'
 import { Loading, Problem } from '../../components/Feedback'
+import { PageHead } from '../../components/PageHead'
 import { StatusBadge } from '../../components/TripList'
 import { useApi } from '../../hooks/useApi'
 import { usePolling } from '../../hooks/usePolling'
@@ -56,16 +58,13 @@ function TripData({ tripId }) {
 
   return (
     <>
-      <p className="crumb">
-        <Link to={`/groups/${trip.data.group_id}`}>Back to the group</Link>
-      </p>
-      <div className="page-head">
-        <h1>{trip.data.title}</h1>
-        <StatusBadge status={status} />
-      </div>
-      <p className="muted">
-        {formatDate(trip.data.start_date)} to {formatDate(trip.data.end_date)}
-      </p>
+      <PageHead
+        before={<Link to={`/groups/${trip.data.group_id}`}>Back to the group</Link>}
+        title={trip.data.title}
+        intro={`${formatDate(trip.data.start_date)} to ${formatDate(trip.data.end_date)}`}
+        action={<StatusBadge status={status} />}
+        art={<Plane />}
+      />
       <nav className="tabs" aria-label="Trip">
         {TABS.map(([to, label]) => (
           <NavLink key={to} to={to}>

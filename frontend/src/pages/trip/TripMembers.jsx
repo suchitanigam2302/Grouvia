@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 
 import { api } from '../../api/client'
+import { Avatar } from '../../components/Avatar'
 import { Loading, Problem } from '../../components/Feedback'
 import { PreferenceChips } from '../../components/PreferenceChips'
 import { PreferenceEditor } from '../../components/PreferenceEditor'
@@ -20,7 +21,10 @@ export function TripMembers() {
         <ul className="member-grid">
           {members.map((m) => (
             <li key={m.user_id}>
-              <h3>{m.name}</h3>
+              <h3 className="with-avatar">
+                <Avatar id={m.user_id} name={m.name} />
+                {m.name}
+              </h3>
               <p className={m.has_budget ? 'muted' : 'waiting'}>
                 {m.has_budget ? 'Budget set' : 'No budget yet'}
               </p>

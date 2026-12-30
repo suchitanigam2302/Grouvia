@@ -1,7 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
 
 import { api } from '../api/client'
+import { Plane } from '../components/Art'
+import { Avatar } from '../components/Avatar'
 import { Loading, Problem } from '../components/Feedback'
+import { PageHead } from '../components/PageHead'
 import { TripList } from '../components/TripList'
 import { useAuth } from '../context/AuthContext'
 import { useAction } from '../hooks/useAction'
@@ -28,12 +31,15 @@ export function Group() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>{group?.name}</h1>
-        <Link to={`/groups/${groupId}/trips/new`} className="button">
-          Plan a trip
-        </Link>
-      </div>
+      <PageHead
+        title={group?.name}
+        action={
+          <Link to={`/groups/${groupId}/trips/new`} className="button">
+            Plan a trip
+          </Link>
+        }
+        art={<Plane />}
+      />
       <section>
         <h2>Trips</h2>
         <Problem error={trips.error} />
@@ -44,6 +50,7 @@ export function Group() {
         <ul className="rows">
           {members.data.map((m) => (
             <li key={m.user_id}>
+              <Avatar id={m.user_id} name={m.name} />
               <span className="row-title">{m.name}</span>
               {m.role === 'owner' && <span className="muted">Owner</span>}
             </li>
@@ -76,6 +83,7 @@ export function Group() {
           <ul className="rows">
             {memories.data.map((m) => (
               <li key={`${m.user_id}-${m.content}`}>
+                <Avatar id={m.user_id} name={nameOf(m.user_id)} />
                 <span className="row-title">{nameOf(m.user_id)}</span>
                 <span>{m.content}</span>
               </li>

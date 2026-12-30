@@ -67,6 +67,8 @@ memories after a trip.
 | React Router | Every page has its own address, so reload, back and links to a trip work. |
 | JavaScript | TypeScript would catch wrong field names earlier. It is the first thing I would add if the frontend grew. |
 | Plain CSS | One file with variables. A UI library adds much code for a few forms and lists. |
+| SVG drawings in `components/Art.jsx` | Sharp on every screen and small. A 3D picture would be a large file for each page. |
+| Fredoka and Nunito from npm | The fonts are served by our own site, so no visitor data goes to a font service. |
 
 **The risk of `sessionStorage`:** if an attacker could run a script on our page (XSS), it could read the token. React
 escapes all text by default, and we never use `dangerouslySetInnerHTML`.

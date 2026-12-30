@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { api } from '../../api/client'
+import { Avatar } from '../../components/Avatar'
 import { Problem } from '../../components/Feedback'
 import { ScoreBars } from '../../components/ScoreBars'
 import { useAuth } from '../../context/AuthContext'
@@ -37,6 +38,7 @@ export function Approval() {
         <ul className="rows">
           {approvals.map((a) => (
             <li key={a.user_id} className="approval">
+              <Avatar id={a.user_id} name={nameOf(a.user_id)} />
               <span className="row-title">{nameOf(a.user_id)}</span>
               <span className={`badge ${a.status}`}>{DECISION[a.status]}</span>
               {(a.feedback || a.rejected_activities.length > 0) && (

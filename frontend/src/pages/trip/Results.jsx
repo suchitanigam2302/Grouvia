@@ -37,7 +37,7 @@ export function Results() {
   const plans = agreed ? last.plans.slice(0, 1) : last.plans
   return (
     <>
-      <section className="plain">
+      <section>
         <h2>{agreed ? 'The agents agreed on a plan' : 'The agents could not fully agree'}</h2>
         <p>
           {agreed
@@ -60,7 +60,9 @@ export function Results() {
       </div>
       {!canChoose && (
         <p>
-          <Link to="../itinerary">Open the itinerary</Link>
+          <Link to="../itinerary" className="button">
+            Open the itinerary
+          </Link>
         </p>
       )}
     </>
