@@ -69,7 +69,7 @@ real Google button needs a manual check after you set a client ID**. Emails were
 
 | Problem | Fix |
 |---|---|
-| No Google button | `GOOGLE_CLIENT_ID` is empty, or the API was not restarted. |
+| No Google button | `GOOGLE_CLIENT_ID` is empty, the API was not restarted, or the value is wrong. It must end with `.apps.googleusercontent.com`. A value that starts with `GOCSPX-` is the client secret. |
 | "The given origin is not allowed" in the browser console | Add the exact address, with port, as an authorized JavaScript origin. Changes can take some minutes. |
 | No email | Look at http://localhost:8035 and in the API log. Wait one minute before you ask again. |
 | `column users.google_id does not exist` | Run `uv run alembic upgrade head`. |

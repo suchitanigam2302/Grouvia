@@ -1,15 +1,18 @@
 """Application settings, loaded from environment variables or the root .env file."""
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 # backend/app/core/config.py -> three folders up from this file's folder is the repo root
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class Settings(BaseSettings):
@@ -44,6 +47,18 @@ class Settings(BaseSettings):
     # Limits simultaneous Gemini calls, so large groups stay within the rate limit.
     max_parallel_agents: int = Field(default=3, ge=1, le=20)
     max_negotiation_rounds: int = Field(default=3, ge=1, le=10)
+
+    @field_validator("google_client_id")
+    @classmethod
+    def only_a_client_id(cls, value: str | None) -> str | None:
+        """The login page receives this value, so a client secret must never pass."""
+        if value is None or value.endswith(".apps.googleusercontent.com"):
+            return value
+        logger.warning(
+            "GOOGLE_CLIENT_ID is ignored: it must end with .apps.googleusercontent.com. "
+            "Do not use the client secret."
+        )
+        return None
 
     @model_validator(mode="after")
     def email_needs_a_sender(self) -> Self:
