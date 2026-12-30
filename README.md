@@ -55,7 +55,9 @@ npm install
 npm run dev
 ```
 
-4. Open http://localhost:5174. To play several members, use one browser tab for each. The
+4. Open http://localhost:5174. Emails, such as password reset links, arrive in a local test inbox at
+   http://localhost:8035. The Google button appears after you
+   [set a client ID](docs/phases/login-google-and-reset.md#set-up-google-login). To play several members, use one browser tab for each. The
    [Phase 10 notes](docs/phases/phase-10-frontend.md) describe the full flow. The API has its own page at
    http://localhost:8001/docs.
 
@@ -113,4 +115,5 @@ It has not been deployed publicly.
 - [Phase 9 notes](docs/phases/phase-09-api.md): login, background work, approvals and the API
 - [Phase 10 notes](docs/phases/phase-10-frontend.md): React pages, hooks, polling and token storage
 - [Phase 11 notes](docs/phases/phase-11-quality.md): browser tests, evaluation, CI and deployment
+- [Login notes](docs/phases/login-google-and-reset.md): Google login, password reset and their setup
 - [Evaluation](docs/EVALUATION.md): comparison with simpler systems

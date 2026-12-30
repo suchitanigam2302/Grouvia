@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, IdMixin
@@ -15,11 +16,21 @@ if TYPE_CHECKING:
 
 class User(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint("password_hash IS NOT NULL OR google_id IS NOT NULL", name="can_log_in"),
+    )
 
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(320), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # Empty for members who only log in with Google
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    google_id: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # True once Google or a reset link proved that the member owns the email address
+    email_verified: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Part of every login token. Raising it ends all logins of this member.
+    session_version: Mapped[int] = mapped_column(server_default=text("0"))
+    reset_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     agent_profile: Mapped[AgentProfile] = relationship(back_populates="user")
     memberships: Mapped[list[GroupMember]] = relationship(back_populates="user")

@@ -28,6 +28,13 @@ class TokenView(BaseModel):
     token_type: str = "bearer"
 
 
+class LoginOptions(BaseModel):
+    """What this server is set up for, so the login page shows only what works."""
+
+    google_client_id: str | None
+    password_reset: bool
+
+
 class GroupView(View):
     id: int
     name: str

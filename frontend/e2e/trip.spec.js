@@ -128,3 +128,51 @@ test('a login ends with log out, and trips of others stay hidden', async ({ cont
   await page.goto('/profile')
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
 })
+
+test('a forgotten password is replaced with the link from the email', async ({ context }) => {
+  const { page, email } = await register(context, 'Kabir', 'I love nature')
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await page.getByRole('link', { name: 'Forgot password?' }).click()
+  await page.getByLabel('Email').fill(email)
+  await page.getByRole('button', { name: 'Send link' }).click()
+  await expect(page.getByText(/a link is on its way/)).toBeVisible()
+
+  let link
+  await expect(async () => {
+    const emails = await (await page.request.get('/api/test/emails')).json()
+    link = emails.find((e) => e.to === email).text.match(/http\S+/)[0]
+  }).toPass()
+  await page.goto(link)
+  await page.getByLabel(/^Password/).fill('a-new-password')
+  await page.getByRole('button', { name: 'Save password' }).click()
+  await expect(page.getByText(/new password is saved/)).toBeVisible()
+
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel(/^Password/).fill('a-new-password')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
+})
+
+test('Google login creates an account', async ({ page }) => {
+  // Stands in for Google's script. The server checks the signed token as it does in real life.
+  await page.route('https://accounts.google.com/gsi/client', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.google = { accounts: { id: {
+        initialize(options) { this.options = options },
+        renderButton(place) {
+          const button = document.createElement('button')
+          button.textContent = 'Continue with Google'
+          button.onclick = async () => {
+            const answer = await fetch('/api/test/google-token?email=nila@gmail.com')
+            this.options.callback({ credential: await answer.json() })
+          }
+          place.append(button)
+        },
+      } } }`,
+    }),
+  )
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continue with Google' }).click()
+  await expect(page.getByRole('heading', { name: 'Your trips' })).toBeVisible()
+})

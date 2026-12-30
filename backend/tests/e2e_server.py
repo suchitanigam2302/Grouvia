@@ -17,13 +17,15 @@ from app.agents.llm import get_embedder, get_llm
 from app.agents.preference_analyzer import ExtractedPreferences
 from app.agents.reflection import Reflection
 from app.core.config import get_settings
+from app.core.email import get_mailer
+from app.core.google import get_google_keys
 from app.main import app
 from app.schemas.itinerary import ItineraryDraft
 from app.schemas.plan import PlanDrafts, ReviewDraft
 from app.schemas.proposal import ProposalDraft
 from app.web import create_site
 from tests.conftest import alembic_config
-from tests.helpers import FakeEmbedder
+from tests.helpers import FakeEmbedder, FakeGoogle
 
 DATABASE = "travelsync_e2e"
 PORT = 8020
@@ -91,9 +93,23 @@ def create_empty_database() -> None:
     engine.dispose()
 
 
+def add_fake_google_and_email() -> None:
+    """The browser test reads the emails and Google tokens from two extra addresses."""
+    google, emails = FakeGoogle(), []
+    app.dependency_overrides |= {
+        get_google_keys: lambda: google,
+        get_mailer: lambda: lambda to, _subject, text: emails.append({"to": to, "text": text}),
+    }
+    app.add_api_route("/test/emails", lambda: emails)
+    app.add_api_route("/test/google-token", lambda email: google.token(email))
+
+
 if __name__ == "__main__":
     create_empty_database()
     os.environ["POSTGRES_DB"] = DATABASE
+    os.environ["APP_URL"] = f"http://127.0.0.1:{PORT}"
+    os.environ["GOOGLE_CLIENT_ID"] = FakeGoogle.CLIENT_ID
     get_settings.cache_clear()
     app.dependency_overrides |= {get_llm: ScriptedLLM, get_embedder: FakeEmbedder}
+    add_fake_google_and_email()
     uvicorn.run(create_site(STATIC_DIR), port=PORT, log_level="warning")

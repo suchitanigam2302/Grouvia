@@ -4,11 +4,13 @@ import { Layout } from './components/Layout'
 import { CreateGroup } from './pages/CreateGroup'
 import { CreateTrip } from './pages/CreateTrip'
 import { Dashboard } from './pages/Dashboard'
+import { ForgotPassword } from './pages/ForgotPassword'
 import { Group } from './pages/Group'
 import { Login } from './pages/Login'
 import { NotFound } from './pages/NotFound'
 import { Profile } from './pages/Profile'
 import { Register } from './pages/Register'
+import { ResetPassword } from './pages/ResetPassword'
 import { Approval } from './pages/trip/Approval'
 import { Itinerary } from './pages/trip/Itinerary'
 import { Negotiation } from './pages/trip/Negotiation'
@@ -21,6 +23,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       {/* Layout sends visitors who are not logged in to the login page. */}
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />

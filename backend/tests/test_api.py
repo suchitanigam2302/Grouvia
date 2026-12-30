@@ -19,7 +19,9 @@ from tests.test_negotiation import NegotiationLLM, plan
 
 pytestmark = pytest.mark.integration
 
-PUBLIC = {"/health", "/health/db", "/auth/register", "/auth/login", "/catalogue"}
+PUBLIC = {"/health", "/health/db", "/catalogue", "/auth/options"} | {
+    f"/auth/{name}" for name in ("register", "login", "google", "forgot-password", "reset-password")
+}
 DATES = {"start_date": "2027-01-01", "end_date": "2027-01-04"}
 NATURE = {"category": "activity", "value": "nature", "sentiment": "like"}
 

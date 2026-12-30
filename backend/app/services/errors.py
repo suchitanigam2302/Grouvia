@@ -15,3 +15,11 @@ class ConflictError(ServiceError):
 
 class PermissionDeniedError(ServiceError):
     pass
+
+
+class WrongPasswordError(ServiceError):
+    pass
+
+
+class InvalidLinkError(ServiceError):
+    pass

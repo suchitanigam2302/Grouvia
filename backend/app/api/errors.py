@@ -7,7 +7,13 @@ from fastapi.responses import JSONResponse
 
 from app.agents.llm import UNAVAILABLE_MESSAGE, LLMError
 from app.graph.itinerary_graph import NoFeasibleItineraryError
-from app.services.errors import ConflictError, NotFoundError, PermissionDeniedError
+from app.services.errors import (
+    ConflictError,
+    InvalidLinkError,
+    NotFoundError,
+    PermissionDeniedError,
+    WrongPasswordError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +21,8 @@ STATUS_CODES = {
     NotFoundError: status.HTTP_404_NOT_FOUND,
     PermissionDeniedError: status.HTTP_403_FORBIDDEN,
     ConflictError: status.HTTP_409_CONFLICT,
+    WrongPasswordError: status.HTTP_401_UNAUTHORIZED,
+    InvalidLinkError: status.HTTP_400_BAD_REQUEST,
     NoFeasibleItineraryError: status.HTTP_409_CONFLICT,
 }
 

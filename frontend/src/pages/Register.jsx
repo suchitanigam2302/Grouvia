@@ -3,12 +3,15 @@ import { Link, Navigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { AuthScene } from '../components/AuthScene'
 import { Problem } from '../components/Feedback'
+import { GoogleLogin } from '../components/GoogleLogin'
 import { IconField } from '../components/IconField'
 import { useAuth } from '../context/AuthContext'
 import { useAction } from '../hooks/useAction'
+import { useApi } from '../hooks/useApi'
 
 export function Register() {
   const { user, login } = useAuth()
+  const options = useApi('/auth/options')
   const submit = useAction(async (form) => {
     const { name, email, password } = Object.fromEntries(form)
     await api.post('/auth/register', { name, email, password })
@@ -59,6 +62,7 @@ export function Register() {
           Create account
         </button>
       </form>
+      <GoogleLogin clientId={options.data?.google_client_id} />
       <p className="auth-switch">
         Already registered? <Link to="/login">Log in</Link>
       </p>

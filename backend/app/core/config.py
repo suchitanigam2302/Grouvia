@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -12,7 +13,7 @@ ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
+    model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore", env_ignore_empty=True)
 
     # No defaults for credentials: a missing value must fail loudly, not silently.
     postgres_user: str
@@ -25,12 +26,30 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = Field(min_length=32)
     access_token_hours: int = Field(default=12, ge=1, le=168)
 
+    # Links in emails start with this address. It never comes from the request, which can be faked.
+    app_url: str = "http://localhost:5174"
+    # Optional: without it, the Google button is hidden. The ID is public, not a secret.
+    google_client_id: str | None = None
+    # Optional: without a host, "Forgot password?" is hidden.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
+
     # Optional, so the database and most tests work without a key.
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     # Limits simultaneous Gemini calls, so large groups stay within the rate limit.
     max_parallel_agents: int = Field(default=3, ge=1, le=20)
     max_negotiation_rounds: int = Field(default=3, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def email_needs_a_sender(self) -> Self:
+        if self.smtp_host and not self.smtp_from:
+            raise ValueError("Set SMTP_FROM when SMTP_HOST is set")
+        return self
 
     @property
     def database_url(self) -> URL:

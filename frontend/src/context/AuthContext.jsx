@@ -28,10 +28,16 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(SESSION_EXPIRED, forget)
   }, [])
 
-  async function login(email, password) {
+  function login(email, password) {
     // The OAuth2 standard sends a form and calls the email "username".
-    const form = new URLSearchParams({ username: email, password })
-    const { access_token: token } = await api.post('/auth/login', form)
+    return enter('/auth/login', new URLSearchParams({ username: email, password }))
+  }
+
+  /** The password is only needed to connect Google to an account that already has one. */
+  const loginWithGoogle = (credential, password) => enter('/auth/google', { credential, password })
+
+  async function enter(path, body) {
+    const { access_token: token } = await api.post(path, body)
     tokenStore.set(token)
     setUser(await api.get('/auth/me'))
     setError(null)
@@ -42,5 +48,6 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext value={{ user, checking, error, login, logout }}>{children}</AuthContext>
+  const value = { user, checking, error, login, loginWithGoogle, logout }
+  return <AuthContext value={value}>{children}</AuthContext>
 }

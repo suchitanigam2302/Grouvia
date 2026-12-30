@@ -26,6 +26,11 @@ def test_empty_password_is_rejected():
         make_settings(postgres_user="u", postgres_password="", postgres_db="d")
 
 
+def test_email_settings_need_a_sender():
+    with pytest.raises(ValidationError, match="SMTP_FROM"):
+        make_settings(postgres_user="u", postgres_password="p", postgres_db="d", smtp_host="mail")
+
+
 def test_special_characters_in_password_are_escaped():
     settings = make_settings(postgres_user="u", postgres_password="p@ss/word", postgres_db="d")
 

@@ -18,6 +18,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # A test inbox for development. It shows every email at http://localhost:8035 and sends none on.
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:1035:1025"
+      - "127.0.0.1:8035:8025"
+
   # The whole app in one container. Starts only with: docker compose --profile app up
   app:
     profiles: [app]
@@ -25,6 +32,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mail:
+        condition: service_started
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
@@ -33,6 +42,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      APP_URL: http://localhost:${APP_PORT:-8080}
+      # On this computer, emails go to the test inbox.
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      SMTP_SECURITY: none
+      SMTP_FROM: TravelSync AI <no-reply@travelsync.example>
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8000"
     healthcheck:

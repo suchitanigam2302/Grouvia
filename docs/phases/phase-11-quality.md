@@ -73,6 +73,7 @@ a hosting provider. Any provider works that runs one Docker container and offers
 2. Create a web service from this repository. The provider finds the `Dockerfile`.
 3. Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `JWT_SECRET` and
    `GEMINI_API_KEY` as secrets there. Use a new `JWT_SECRET`, not the one from your computer.
+   For Google login and password reset, also set `APP_URL`, `GOOGLE_CLIENT_ID` and the `SMTP_*` values.
 4. Set the health check to `/api/health` and run **exactly one instance**.
 
 **Before you share a public link:** anyone could register and use your Gemini quota, and login attempts are not

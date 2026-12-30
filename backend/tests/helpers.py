@@ -1,6 +1,11 @@
 import re
+import time
 from datetime import date
+from types import SimpleNamespace
 from zlib import crc32
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.models.preference import EMBEDDING_DIMENSIONS
 from app.schemas.preference import PreferenceInput
@@ -58,3 +63,28 @@ def choice(destination_id, *activity_ids) -> DestinationChoice:
             ActivityChoice(activity_id=i, reason="Because", flexible=True) for i in activity_ids
         ],
     )
+
+
+class FakeGoogle:
+    """Signs ID tokens like Google does, with a key that only the tests know."""
+
+    CLIENT_ID = "test-client.apps.googleusercontent.com"
+
+    def __init__(self):
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    def get_signing_key_from_jwt(self, token):
+        jwt.get_unverified_header(token)  # fails for text that is not a token, like the real one
+        return SimpleNamespace(key=self.key.public_key())
+
+    def token(self, email, key=None, **changes):
+        claims = {
+            "iss": "https://accounts.google.com",
+            "aud": self.CLIENT_ID,
+            "sub": f"google-{email}",
+            "email": email,
+            "email_verified": True,
+            "name": "Asha G",
+            "exp": time.time() + 600,
+        }
+        return jwt.encode(claims | changes, key or self.key, algorithm="RS256")

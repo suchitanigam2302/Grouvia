@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { fakeApi, itinerary, negotiation, openApp, tripRoutes } from './helpers'
 
@@ -122,4 +122,62 @@ test('negotiation cannot start while a budget is missing', async () => {
   openApp('/trips/7')
   expect(await screen.findByText('Waiting for a budget from Ravi.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Start negotiation' })).toBeDisabled()
+})
+
+const OPTIONS = { 'GET /auth/options': { google_client_id: 'test-client', password_reset: true } }
+
+/** Replaces Google's script, which the page would load from the internet. */
+function fakeGoogle() {
+  let options
+  vi.stubGlobal('google', {
+    accounts: { id: { initialize: (value) => (options = value), renderButton: () => {} } },
+  })
+  vi.spyOn(document.head, 'append').mockImplementation((script) => script.onload())
+  return {
+    choose: async () => {
+      await waitFor(() => expect(options).toBeDefined())
+      await act(async () => options.callback({ credential: 'google-token' }))
+    },
+  }
+}
+
+test('Google asks once for the password of an account that already has one', async () => {
+  const google = fakeGoogle()
+  const sent = fakeApi({
+    ...OPTIONS,
+    'POST /auth/google': ({ password }) =>
+      password
+        ? { access_token: 'token' }
+        : Response.json({ detail: 'Enter its password once' }, { status: 409 }),
+    'GET /groups': [],
+    'GET /me/preferences': [],
+  })
+  openApp('/login', { loggedIn: false })
+  await google.choose()
+  await userEvent.type(await screen.findByLabelText('Password of your account'), 'long-password')
+  await userEvent.click(screen.getByRole('button', { name: 'Connect Google' }))
+
+  expect(await screen.findByRole('heading', { name: 'Your trips' })).toBeVisible()
+  expect(sent.at(-1).data).toEqual({ credential: 'google-token', password: 'long-password' })
+})
+
+test('the login page hides what the server is not set up for', async () => {
+  fakeApi({ 'GET /auth/options': { google_client_id: null, password_reset: false } })
+  openApp('/login', { loggedIn: false })
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+
+  expect(screen.queryByText('Forgot password?')).toBeNull()
+  expect(screen.queryByText('or')).toBeNull()
+})
+
+test('a new password is saved with the secret from the link', async () => {
+  const sent = fakeApi({ 'POST /auth/reset-password': new Response(null, { status: 204 }) })
+  openApp('/reset-password#secret', { loggedIn: false })
+  await userEvent.type(screen.getByLabelText(/^Password/), 'long-password')
+  await userEvent.click(screen.getByRole('button', { name: 'Save password' }))
+
+  expect(await screen.findByText(/new password is saved/)).toBeVisible()
+  expect(sent).toEqual([
+    { key: 'POST /auth/reset-password', data: { token: 'secret', password: 'long-password' } },
+  ])
 })
