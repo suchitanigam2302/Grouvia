@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.agents.llm import UNAVAILABLE_MESSAGE, LLMError
+from app.core.limits import TooManyRequestsError
 from app.graph.itinerary_graph import NoFeasibleItineraryError
 from app.services.errors import (
     ConflictError,
@@ -22,6 +23,7 @@ STATUS_CODES = {
     NotFoundError: status.HTTP_404_NOT_FOUND,
     PermissionDeniedError: status.HTTP_403_FORBIDDEN,
     ConflictError: status.HTTP_409_CONFLICT,
+    TooManyRequestsError: status.HTTP_429_TOO_MANY_REQUESTS,
     WrongPasswordError: status.HTTP_401_UNAUTHORIZED,
     EmailError: status.HTTP_503_SERVICE_UNAVAILABLE,
     InvalidLinkError: status.HTTP_400_BAD_REQUEST,

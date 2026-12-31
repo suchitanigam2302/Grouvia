@@ -99,7 +99,7 @@ npm run e2e                           # real browser, API and database; the AI i
 docker compose --profile app up --build
 ```
 
-Open http://localhost:8080. The [Phase 11 notes](docs/phases/phase-11-quality.md#deploy-it) explain how to deploy it.
+Open http://localhost:8080. The [deployment guide](docs/DEPLOY.md) explains how to put it online for free.
 It has not been deployed publicly.
 
 ## Documentation

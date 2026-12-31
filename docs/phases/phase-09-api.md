@@ -76,7 +76,8 @@ fixed sentence, and details go only to the server log.
 | 404 for outsiders | 403 would confirm that the trip exists. |
 
 ## Known limits
-- There is no limit on login attempts, and registration does not verify the email. A public service needs these.
+- Registration does not verify the email. A public service needs this. Limits for login attempts came later
+  (`app/core/limits.py`).
   Password reset and Google login came later: see [Login notes](login-google-and-reset.md).
 - Any member can start a negotiation, which uses Gemini quota.
 

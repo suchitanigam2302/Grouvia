@@ -59,8 +59,8 @@ After a password reset the email is proven, so a Gmail account connects directly
 **Why does registering with the invited address not add the friend automatically?** Registration does not check emails.
 A stranger could register your friend's address and see the group. Only the link proves who received the email.
 
-Limits against misuse: one email per minute for each address, and 20 open invitations per group. A public service also
-needs a daily limit for each member.
+Limits against misuse: one email per minute for each address, and 20 open invitations per group and 20 per day for
+each member.
 
 **The link starts with `APP_URL`.** With `http://localhost:5174` it opens only on your own computer. Friends can use it
 after you deploy the app and set `APP_URL` to its public address.

@@ -13,6 +13,7 @@ from app.agents.llm import Embedder, StructuredLLM, get_embedder, get_llm
 from app.core.config import get_settings
 from app.core.email import Mailer, get_mailer
 from app.core.google import get_google_keys
+from app.core.limits import AI_REQUESTS
 from app.core.security import read_access_token
 from app.db.session import get_db, get_engine
 from app.models import User
@@ -49,3 +50,10 @@ Embeddings = Annotated[Embedder, Depends(get_embedder)]
 Mail = Annotated[Mailer | None, Depends(get_mailer)]
 GoogleKeys = Annotated[jwt.PyJWKClient, Depends(get_google_keys)]
 Sessions = Annotated[SessionFactory, Depends(get_session_factory)]
+
+
+def limit_ai(user: CurrentUser) -> None:
+    AI_REQUESTS.use(user.id)
+
+
+UsesAI = Depends(limit_ai)

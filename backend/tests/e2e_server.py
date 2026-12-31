@@ -106,7 +106,9 @@ def add_fake_google_and_email() -> None:
 
 if __name__ == "__main__":
     create_empty_database()
-    os.environ["POSTGRES_DB"] = DATABASE
+    # The full address, so no other setting can lead the tests to a real database.
+    url = get_settings().database_url.set(database=DATABASE)
+    os.environ["POSTGRES_URL"] = url.render_as_string(hide_password=False)
     os.environ["APP_URL"] = f"http://127.0.0.1:{PORT}"
     os.environ["GOOGLE_CLIENT_ID"] = FakeGoogle.CLIENT_ID
     get_settings.cache_clear()

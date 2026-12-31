@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.email import Mailer
+from app.core.limits import INVITATIONS
 from app.core.security import create_invite_token, read_invite_token
 from app.models import Group, GroupInvitation, GroupMember, GroupRole, User
 from app.schemas.group import GroupMemberAdd
@@ -74,13 +75,14 @@ def add_or_invite(
     if mailer is None:
         raise NotFoundError("No account uses this email, and this server cannot send invitations")
     now = datetime.now(UTC)
+    if invitation is None and _count_open(db, group_id) >= MAX_OPEN:
+        raise ConflictError(f"A group can have {MAX_OPEN} open invitations. Cancel one first.")
+    if invitation is not None and invitation.sent_at > now - WAIT:
+        raise ConflictError("An invitation was just sent. Wait a minute before you send it again.")
+    INVITATIONS.use(requester.id)
     if invitation is None:
-        if _count_open(db, group_id) >= MAX_OPEN:
-            raise ConflictError(f"A group can have {MAX_OPEN} open invitations. Cancel one first.")
         invitation = GroupInvitation(group_id=group_id, email=data.email)
         db.add(invitation)
-    elif invitation.sent_at > now - WAIT:
-        raise ConflictError("An invitation was just sent. Wait a minute before you send it again.")
     invitation.sent_at = now
     invitation.invited_by = requester.id
     db.flush()

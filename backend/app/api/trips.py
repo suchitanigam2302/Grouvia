@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from app.agents.llm import Embedder, StructuredLLM
 from app.agents.reflection import reflect_on_trip
-from app.api.deps import DB, LLM, CurrentUser, Embeddings, SessionFactory, Sessions
+from app.api.deps import DB, LLM, CurrentUser, Embeddings, SessionFactory, Sessions, UsesAI
 from app.api.me import FreeText
 from app.catalogue import get_catalogue
 from app.core.config import get_settings
@@ -50,7 +50,7 @@ def trip_members(db: DB, user: CurrentUser, trip_id: int) -> list[TripMemberView
     return trips.list_trip_members(db, trip_id, user.id)
 
 
-@router.post("/negotiation", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/negotiation", status_code=status.HTTP_202_ACCEPTED, dependencies=[UsesAI])
 def start_negotiation(
     db: DB,
     user: CurrentUser,
@@ -71,7 +71,9 @@ def negotiation_progress(db: DB, user: CurrentUser, trip_id: int) -> Negotiation
     return get_progress(db, trip_id, user.id)
 
 
-@router.post("/alternatives/{plan_index}", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/alternatives/{plan_index}", status_code=status.HTTP_201_CREATED, dependencies=[UsesAI]
+)
 def choose_plan(
     db: DB, user: CurrentUser, trip_id: int, llm: LLM, plan_index: int
 ) -> ItineraryView:
@@ -85,7 +87,7 @@ def get_itinerary(db: DB, user: CurrentUser, trip_id: int) -> ItineraryView:
     return itineraries.get_itinerary_view(db, trip_id, user.id)
 
 
-@router.post("/itinerary/decision")
+@router.post("/itinerary/decision", dependencies=[UsesAI])
 def decide_on_itinerary(
     db: DB,
     user: CurrentUser,
@@ -110,7 +112,7 @@ def decide_on_itinerary(
     return DecisionView(outcome=outcome, negotiation_started=started)
 
 
-@router.post("/reflection")
+@router.post("/reflection", dependencies=[UsesAI])
 def reflect(db: DB, user: CurrentUser, trip_id: int, llm: LLM, data: FreeText) -> list[str]:
     """Turn feedback about a finalized trip into draft memories. Save them with /me/memories."""
     destination = itineraries.finalized_destination(db, get_catalogue(), trip_id, user.id)

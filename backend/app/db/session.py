@@ -15,7 +15,7 @@ def get_engine() -> Engine:
     return create_engine(
         get_settings().database_url,
         pool_pre_ping=True,  # replace connections that died while idle
-        connect_args={"connect_timeout": 3},
+        connect_args={"connect_timeout": 10},
     )
 
 

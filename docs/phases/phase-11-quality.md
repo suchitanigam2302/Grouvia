@@ -76,8 +76,8 @@ a hosting provider. Any provider works that runs one Docker container and offers
    For Google login and password reset, also set `APP_URL`, `GOOGLE_CLIENT_ID` and the `SMTP_*` values.
 4. Set the health check to `/api/health` and run **exactly one instance**.
 
-**Before you share a public link:** anyone could register and use your Gemini quota, and login attempts are not
-limited. Set a usage limit for the key, and add rate limiting if the link is public for long.
+The [deployment guide](../DEPLOY.md) has every step for Render. Limits for logins, invitations and AI requests are in
+`app/core/limits.py`. Also set a usage limit for the Gemini key, because anyone can register.
 
 ## Common errors
 

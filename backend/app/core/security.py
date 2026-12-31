@@ -11,7 +11,9 @@ ALGORITHM = "HS256"
 # Mark what a link is for, so a link is never accepted as a login or the other way round.
 RESET = "password-reset"
 INVITE = "group-invitation"
-_hasher = PasswordHasher()
+# The values that OWASP recommends for small servers. The library default takes 5 seconds on a free
+# server with a tenth of a CPU. Older hashes contain their own values and still work.
+_hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
 
 
 def hash_password(password: str) -> str:

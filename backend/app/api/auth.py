@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.api.deps import DB, CurrentUser, GoogleKeys, Mail, Sessions
 from app.core.config import get_settings
 from app.core.google import GoogleUnavailableError, read_google_token
+from app.core.limits import FAILED_LOGINS, REGISTRATIONS
 from app.core.security import create_access_token
 from app.models import User
 from app.schemas.user import ForgotPassword, GoogleLogin, ResetPassword, UserCreate
@@ -19,14 +20,18 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=UserView)
 def register(db: DB, data: UserCreate) -> User:
+    REGISTRATIONS.use("site")
     return register_user(db, data)
 
 
 @router.post("/login")
 def login(db: DB, form: Annotated[OAuth2PasswordRequestForm, Depends()]) -> TokenView:
     """The OAuth2 form calls the field "username". Send the email address in it."""
-    user = authenticate(db, form.username, form.password)
+    email = form.username.strip().lower()
+    FAILED_LOGINS.check(email)
+    user = authenticate(db, email, form.password)
     if user is None:
+        FAILED_LOGINS.add(email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
     return _token_for(user)
 

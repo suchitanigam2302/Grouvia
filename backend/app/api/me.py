@@ -6,7 +6,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.agents.preference_analyzer import analyze_preferences
-from app.api.deps import DB, LLM, CurrentUser, Embeddings
+from app.api.deps import DB, LLM, CurrentUser, Embeddings, UsesAI
 from app.models import AgentMemory, MemberPreference
 from app.schemas.preference import PreferenceInput
 from app.schemas.views import MemoryView, PreferenceView
@@ -53,7 +53,7 @@ def delete_preference(db: DB, user: CurrentUser, preference_id: int) -> None:
     preferences.delete_preference(db, user.id, preference_id)
 
 
-@router.post("/preferences/analyze")
+@router.post("/preferences/analyze", dependencies=[UsesAI])
 def analyze(_user: CurrentUser, llm: LLM, data: FreeText) -> list[PreferenceInput]:
     """Turn free text into drafts. Nothing is saved until the member confirms them."""
     return analyze_preferences(llm, data.text)
@@ -64,7 +64,12 @@ def list_memories(db: DB, user: CurrentUser) -> list[AgentMemory]:
     return memories.list_memories(db, user.id)
 
 
-@router.post("/memories", status_code=status.HTTP_201_CREATED, response_model=list[MemoryView])
+@router.post(
+    "/memories",
+    status_code=status.HTTP_201_CREATED,
+    response_model=list[MemoryView],
+    dependencies=[UsesAI],
+)
 def save_memories(
     db: DB, user: CurrentUser, embedder: Embeddings, data: MemoriesInput
 ) -> list[AgentMemory]:

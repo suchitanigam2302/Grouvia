@@ -10,10 +10,17 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.limits import ALL as ALL_LIMITS
 from app.schemas.user import UserCreate
 from app.services.users import register_user
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    for limit in ALL_LIMITS:
+        limit.clear()
 
 
 def alembic_config(connection) -> Config:
