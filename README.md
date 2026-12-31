@@ -24,8 +24,7 @@ member's bad experience.
 | Search without AI | 4/8 | 4/8 | 0 |
 | **Our agents** | **0/8** | **5/8** | 11 |
 
-This is a small test that we wrote ourselves. The [evaluation](docs/EVALUATION.md) explains the method, the limits and
-what we got wrong.
+This is a small test that we wrote ourselves, with one run per group. The code is in `backend/scripts/evaluate.py`.
 
 ## Tech stack
 
@@ -57,9 +56,8 @@ npm run dev
 ```
 
 4. Open http://localhost:5174. Emails, such as password reset links, arrive in a local test inbox at
-   http://localhost:8035. The Google button appears after you
-   [set a client ID](docs/phases/login-google-and-reset.md#set-up-google-login). To play several members, use one browser tab for each. The
-   [Phase 10 notes](docs/phases/phase-10-frontend.md) describe the full flow. The API has its own page at
+   http://localhost:8035. The Google button appears after you set
+   `GOOGLE_CLIENT_ID` in `.env`. To play several members, use one browser tab for each. The API has its own page at
    http://localhost:8001/docs.
 
 ## Try the agents
@@ -99,22 +97,4 @@ npm run e2e                           # real browser, API and database; the AI i
 docker compose --profile app up --build
 ```
 
-Open http://localhost:8080. The [deployment guide](docs/DEPLOY.md) explains how to put it online for free.
-It has not been deployed publicly.
-
-## Documentation
-
-- [Architecture](docs/ARCHITECTURE.md): agents, workflow, database and technology choices
-- [Phase 1 notes](docs/phases/phase-01-setup.md): how the setup works, common errors, interview questions
-- [Phase 2 notes](docs/phases/phase-02-database.md): tables, migrations, users and groups
-- [Phase 3 notes](docs/phases/phase-03-personal-agent.md): catalogue, preferences and the personal agent
-- [Phase 4 notes](docs/phases/phase-04-memory.md): embeddings, recall, privacy, and a measured fix
-- [Phase 5 notes](docs/phases/phase-05-parallel-agents.md): LangGraph, parallel agents and rate limits
-- [Phase 6 notes](docs/phases/phase-06-negotiation.md): the negotiation loop, scoring, consensus and privacy
-- [Phase 7 notes](docs/phases/phase-07-fairness.md): conflict resolution, fairness and measured improvements
-- [Phase 8 notes](docs/phases/phase-08-itinerary.md): scheduling, travel time, feasibility checks and versions
-- [Phase 9 notes](docs/phases/phase-09-api.md): login, background work, approvals and the API
-- [Phase 10 notes](docs/phases/phase-10-frontend.md): React pages, hooks, polling and token storage
-- [Phase 11 notes](docs/phases/phase-11-quality.md): browser tests, evaluation, CI and deployment
-- [Login notes](docs/phases/login-google-and-reset.md): Google login, password reset, invitations and their setup
-- [Evaluation](docs/EVALUATION.md): comparison with simpler systems
+Open http://localhost:8080. `render.yaml` contains the settings for Render.

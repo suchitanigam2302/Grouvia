@@ -22,5 +22,5 @@ COPY --from=frontend /frontend/dist ./static
 RUN useradd --system app
 USER app
 EXPOSE 8000
-# Exactly one process: a restart marks all running negotiations as failed (see Phase 9).
+# Exactly one process: a restart marks all running negotiations as failed.
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.web:create_default_site --factory --host 0.0.0.0 --port ${PORT:-8000}"]

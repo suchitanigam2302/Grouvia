@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Private notes, kept only on this computer
+/docs/
+
 # Python
 .venv/
 __pycache__/

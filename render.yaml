@@ -1,5 +1,4 @@
 # Tells Render how to run the app: https://render.com/docs/blueprint-spec
-# The setup, step by step: docs/DEPLOY.md
 services:
   - type: web
     name: grouvia
