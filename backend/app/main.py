@@ -32,7 +32,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="TravelSync AI", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Grouvia", version="0.1.0", lifespan=lifespan)
 add_error_handlers(app)
 for module in (health, auth, groups, invitations, me, trips):
     app.include_router(module.router)

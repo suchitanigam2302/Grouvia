@@ -7,7 +7,7 @@ export function AuthScene({ title, intro, children }) {
       <Scenery />
       <main className="auth">
         <div className="auth-slab">
-          <p className="auth-brand">TravelSync AI</p>
+          <p className="auth-brand">Grouvia</p>
           <Heart />
           <h1>{title}</h1>
           <p>{intro}</p>

@@ -1,4 +1,4 @@
-# TravelSync AI: Architecture
+# Grouvia: Architecture
 
 This is the design for the whole project. Sections describe the planned system; the
 [roadmap](#7-development-roadmap) shows what is actually built.

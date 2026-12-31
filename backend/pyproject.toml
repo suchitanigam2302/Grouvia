@@ -1,7 +1,7 @@
 [project]
-name = "travelsync-backend"
+name = "grouvia-backend"
 version = "0.1.0"
-description = "TravelSync AI: multi-agent group travel negotiation"
+description = "Grouvia: multi-agent group travel negotiation"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",

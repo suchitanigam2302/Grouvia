@@ -29,9 +29,9 @@ MAX_OPEN = 20
 
 INVITE_TEXT = """Hi,
 
-{inviter} invites you to the group "{group}" on TravelSync AI.
+{inviter} invites you to the group "{group}" on Grouvia.
 
-TravelSync AI helps friends agree on one trip. You get a personal travel agent that speaks for you.
+Grouvia helps friends agree on one trip. You get a personal travel agent that speaks for you.
 
 Open this link to create an account, or to log in, and join the group:
 
@@ -43,7 +43,7 @@ and you have no account.
 
 ADDED_TEXT = """Hi {name},
 
-{inviter} added you to the group "{group}" on TravelSync AI. You can plan trips together now:
+{inviter} added you to the group "{group}" on Grouvia. You can plan trips together now:
 
 {link}
 """

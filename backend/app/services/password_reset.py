@@ -22,7 +22,7 @@ WAIT = timedelta(minutes=1)
 
 EMAIL_TEXT = """Hi {name},
 
-Somebody asked for a new password for your TravelSync AI account. Open this link to choose one:
+Somebody asked for a new password for your Grouvia account. Open this link to choose one:
 
 {link}
 
@@ -66,7 +66,7 @@ def send_reset_link(
         text = EMAIL_TEXT.format(name=user.name, link=link, minutes=LINK_MINUTES)
         address = user.email
     try:
-        mailer(address, "Choose a new TravelSync AI password", text)
+        mailer(address, "Choose a new Grouvia password", text)
     except OSError:  # includes every smtplib error
         logger.exception("Could not send a password reset email")
 

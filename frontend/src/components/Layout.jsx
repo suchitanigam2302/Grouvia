@@ -18,7 +18,7 @@ export function Layout() {
       <Scenery />
       <header className="topbar">
         <Link to="/" className="brand">
-          TravelSync AI
+          Grouvia
         </Link>
         <nav aria-label="Main">
           <NavLink to="/" end>

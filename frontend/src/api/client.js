@@ -1,7 +1,7 @@
 // The only file that calls fetch. Everything else uses these functions.
 
-const TOKEN_KEY = 'travelsync.token'
-export const SESSION_EXPIRED = 'travelsync:session-expired'
+const TOKEN_KEY = 'grouvia.token'
+export const SESSION_EXPIRED = 'grouvia:session-expired'
 
 // sessionStorage belongs to one browser tab: a reload keeps the login, closing the tab ends it.
 export const tokenStore = {

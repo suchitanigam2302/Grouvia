@@ -33,7 +33,7 @@ export function Invitation() {
       <AuthScene title="Invitation" intro="Plan one trip that suits everyone.">
         <Problem error={error} />
         <p>
-          <Link to="/">Go to TravelSync AI</Link>
+          <Link to="/">Go to Grouvia</Link>
         </p>
       </AuthScene>
     )

@@ -1615,7 +1615,7 @@ wheels = [
 ]
 
 [[package]]
-name = "travelsync-backend"
+name = "grouvia-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

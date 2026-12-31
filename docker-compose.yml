@@ -1,3 +1,4 @@
+# The project and database keep their first name. A new name would start with an empty database.
 name: travelsync
 
 services:
@@ -48,7 +49,7 @@ services:
       SMTP_HOST: mail
       SMTP_PORT: 1025
       SMTP_SECURITY: none
-      SMTP_FROM: TravelSync AI <no-reply@travelsync.example>
+      SMTP_FROM: Grouvia <no-reply@grouvia.example>
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8000"
     healthcheck:
