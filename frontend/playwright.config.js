@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   forbidOnly: Boolean(process.env.CI),
+  // On GitHub, failed tests appear on the page of the run.
+  reporter: process.env.CI ? [['github'], ['line']] : 'list',
   use: {
     baseURL: url,
     trace: 'retain-on-failure',

@@ -105,6 +105,8 @@ test('a group goes from registration to a trip that everyone approved', async ({
   await asha.getByLabel('Your feedback').fill('The last day was too rushed')
   await asha.getByRole('button', { name: 'Continue' }).click()
   await asha.getByRole('button', { name: 'Save memories' }).click()
+  // Leaving the page earlier could cancel the request.
+  await expect(asha.getByRole('button', { name: 'Save memories' })).toBeHidden()
   await asha.goto('/profile')
   await expect(asha.getByText('The last day was too rushed')).toBeVisible()
   await ravi.goto('/profile')
