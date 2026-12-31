@@ -332,6 +332,9 @@ button.secondary:hover:not(:disabled),
 .button.secondary:hover {
   background: var(--accent-soft);
 }
+button.danger {
+  color: #a3283f;
+}
 button.link,
 button.link:hover:not(:disabled) {
   padding: 0.25rem 0;

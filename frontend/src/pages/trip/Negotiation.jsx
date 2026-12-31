@@ -37,11 +37,17 @@ export function Negotiation() {
             Open the itinerary
           </Link>
         )}
-        {status === 'planning' && (
-          <Link to="../results" className="button">
-            Choose one of the plans
-          </Link>
-        )}
+        {status === 'planning' &&
+          (rounds.at(-1).status === 'consensus' ? (
+            <>
+              The trip has changed since this negotiation.{' '}
+              <Link to="../members">Negotiate again</Link>
+            </>
+          ) : (
+            <Link to="../results" className="button">
+              Choose one of the plans
+            </Link>
+          ))}
         {status === 'failed' && (
           <Link to="../results" className="button">
             See what went wrong
@@ -110,7 +116,7 @@ function Round({ round }) {
                 {proposal?.problem && <span className="waiting">{proposal.problem}</span>}
                 {proposal?.choices.map((choice) => (
                   <span key={choice.destination_id}>
-                    {destinationName(choice.destination_id)}
+                    {destinationName(choice.destination_id)}:
                     <span className="muted">
                       {' '}
                       {choice.activities.map((a) => activityName(a.activity_id)).join(', ')}

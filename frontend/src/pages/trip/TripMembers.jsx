@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { api } from '../../api/client'
@@ -5,9 +6,11 @@ import { Avatar } from '../../components/Avatar'
 import { Loading, Problem } from '../../components/Feedback'
 import { PreferenceChips } from '../../components/PreferenceChips'
 import { PreferenceEditor } from '../../components/PreferenceEditor'
+import { TripForm } from '../../components/TripForm'
+import { useAuth } from '../../context/AuthContext'
 import { useAction } from '../../hooks/useAction'
 import { useApi } from '../../hooks/useApi'
-import { listNames, words } from '../../lib/format'
+import { listNames, money, words } from '../../lib/format'
 import { useTrip } from './TripLayout'
 
 export function TripMembers() {
@@ -61,7 +64,72 @@ export function TripMembers() {
           <PreferenceEditor tripId={trip.id} onChange={refresh} />
         </section>
       )}
+      {status !== 'negotiating' && <TripDetails />}
     </>
+  )
+}
+
+function TripDetails() {
+  const { trip, status, members, refresh } = useTrip()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+  const canEdit = status !== 'finalized'
+  const canDelete = members.some((m) => m.user_id === user.id && m.role === 'owner')
+  const remove = useAction(async () => {
+    if (!window.confirm(`Delete "${trip.title}" for the whole group? This cannot be undone.`))
+      return
+    await api.delete(`/trips/${trip.id}`)
+    navigate(`/groups/${trip.group_id}`)
+  })
+  if (!canEdit && !canDelete) return null
+
+  return (
+    <section>
+      <h2>Trip details</h2>
+      {trip.group_budget && <p>Budget for the whole group: {money(trip.group_budget)}</p>}
+      {editing && canEdit ? (
+        <>
+          {status === 'awaiting_approval' && (
+            <p className="notice">
+              New dates or a new budget make the current itinerary invalid. The agents then have to
+              negotiate again.
+            </p>
+          )}
+          <TripForm
+            trip={trip}
+            label="Save changes"
+            onSave={async (data) => {
+              await api.put(`/trips/${trip.id}`, data)
+              await refresh()
+              setEditing(false)
+            }}
+          />
+          <button type="button" className="link" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <div className="actions">
+          {canEdit && (
+            <button type="button" className="secondary" onClick={() => setEditing(true)}>
+              Change name, dates or budget
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className="secondary danger"
+              disabled={remove.busy}
+              onClick={remove.run}
+            >
+              Delete trip
+            </button>
+          )}
+        </div>
+      )}
+      <Problem error={remove.error} />
+    </section>
   )
 }
 

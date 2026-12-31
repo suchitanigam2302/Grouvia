@@ -18,6 +18,30 @@ from app.main import lifespan
 DEFAULT_STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 
+# The browser refuses scripts, frames and connections from anywhere else. The Google addresses are
+# the ones that its login button needs.
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' https://accounts.google.com/gsi/client",
+        "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+        "connect-src 'self' https://accounts.google.com/gsi/",
+        "frame-src https://accounts.google.com/gsi/",
+        "img-src 'self' data:",
+        "font-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
 class ReactApp(StaticFiles):
     """Serves files. Any other path, such as /trips/7, gets index.html and React Router decides."""
 
@@ -29,9 +53,11 @@ class ReactApp(StaticFiles):
             if exc.status_code != 404 or path.startswith("assets"):
                 raise
             response = await super().get_response("index.html", scope)
-        if not path.startswith("assets"):
-            # File names in assets/ change with every build. index.html keeps its name.
-            response.headers["Cache-Control"] = "no-cache"
+        # File names in assets/ change with every build. index.html keeps its name.
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if path.startswith("assets") else "no-cache"
+        )
+        response.headers.update(SECURITY_HEADERS)
         return response
 
 

@@ -34,7 +34,8 @@ function TripData({ tripId }) {
   const hasItinerary = status === 'awaiting_approval' || status === 'finalized'
   const itinerary = useApi(hasItinerary ? `${path}/itinerary` : null)
 
-  const refresh = () => Promise.all([negotiation.reload(), members.reload(), itinerary.reload()])
+  const refresh = () =>
+    Promise.all([trip, members, negotiation, itinerary].map((part) => part.reload()))
   // Fast while agents work. Slower otherwise, to notice what other members do.
   const negotiating = status === 'negotiating'
   usePolling(negotiating ? negotiation.reload : refresh, negotiating ? 1500 : 5000)

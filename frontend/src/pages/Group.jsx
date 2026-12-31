@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { api } from '../api/client'
 import { Plane } from '../components/Art'
@@ -20,11 +20,18 @@ export function Group() {
   const memories = useApi(`/groups/${groupId}/shared-memories`)
   const isOwner = members.data?.some((m) => m.user_id === user.id && m.role === 'owner')
   const invitations = useApi(isOwner ? `/groups/${groupId}/invitations` : null)
+  const navigate = useNavigate()
   const [invited, setInvited] = useState(null)
   const cancel = useAction(async (id) => {
     await api.delete(`/groups/${groupId}/invitations/${id}`)
     setInvited(null)
     await invitations.reload()
+  })
+  const remove = useAction(async (member) => {
+    if (!window.confirm(leaveQuestion(member, user, members.data.length))) return
+    await api.delete(`/groups/${groupId}/members/${member.user_id}`)
+    if (member.user_id === user.id) navigate('/')
+    else await Promise.all([members.reload(), trips.reload()])
   })
   const add = useAction(async (form) => {
     const email = form.elements.email.value
@@ -64,6 +71,17 @@ export function Group() {
               <Avatar id={m.user_id} name={m.name} />
               <span className="row-title">{m.name}</span>
               {m.role === 'owner' && <span className="muted">Owner</span>}
+              {(isOwner || m.user_id === user.id) && (
+                <button
+                  type="button"
+                  className="link"
+                  aria-label={m.user_id === user.id ? undefined : `Remove ${m.name}`}
+                  disabled={remove.busy}
+                  onClick={() => remove.run(m)}
+                >
+                  {m.user_id === user.id ? 'Leave group' : 'Remove'}
+                </button>
+              )}
             </li>
           ))}
           {invitations.data?.map((invitation) => (
@@ -111,7 +129,7 @@ export function Group() {
             {invited} has no account yet, so we sent an invitation.
           </p>
         )}
-        <Problem error={add.error ?? cancel.error ?? invitations.error} />
+        <Problem error={add.error ?? cancel.error ?? remove.error ?? invitations.error} />
       </section>
       {memories.data?.length > 0 && (
         <section>
@@ -129,4 +147,12 @@ export function Group() {
       )}
     </>
   )
+}
+
+function leaveQuestion(member, user, count) {
+  if (count === 1) return 'You are the last member. Leaving deletes the group and all its trips.'
+  const open = 'on trips that are not final yet'
+  return member.user_id === user.id
+    ? `Leave this group? Your budget and approval ${open} are removed.`
+    : `Remove ${member.name}? Their budget and approval ${open} are removed.`
 }

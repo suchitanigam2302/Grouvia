@@ -1,7 +1,9 @@
 import { Heart, Mascot, Scenery } from './Art'
+import { useTitle } from '../hooks/useTitle'
 
 /** The frame of the login and register pages: the form is the card the mascot leans on. */
 export function AuthScene({ title, intro, children }) {
+  useTitle(title)
   return (
     <>
       <Scenery />

@@ -17,6 +17,9 @@ router = APIRouter(prefix="/me", tags=["me"])
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
+PreferenceList = Annotated[list[PreferenceInput], Field(max_length=50)]
+
+
 class FreeText(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
@@ -40,7 +43,7 @@ def list_preferences(
 
 @router.put("/preferences", response_model=list[PreferenceView])
 def save_preferences(
-    db: DB, user: CurrentUser, data: list[PreferenceInput], trip_id: int | None = None
+    db: DB, user: CurrentUser, data: PreferenceList, trip_id: int | None = None
 ) -> list[MemberPreference]:
     """Add or update preferences. Without trip_id they are permanent."""
     for preference in data:

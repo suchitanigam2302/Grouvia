@@ -29,7 +29,17 @@ def test_every_page_can_be_opened_directly(site, path):
     assert response.headers["cache-control"] == "no-cache"
 
 
+def test_pages_have_security_headers_and_the_api_page_still_works(site):
+    headers = site.get("/login").headers
+    assert "frame-ancestors 'none'" in headers["content-security-policy"]
+    assert headers["x-content-type-options"] == "nosniff"
+    # /api/docs loads its scripts from elsewhere, so it must not get the policy of the app.
+    assert "content-security-policy" not in site.get("/api/docs").headers
+
+
 def test_missing_things_are_not_answered_with_a_page(site):
-    assert site.get("/assets/app-123.js").text == "run()"
+    script = site.get("/assets/app-123.js")
+    assert script.text == "run()"
+    assert "immutable" in script.headers["cache-control"]
     assert site.get("/assets/old.js").status_code == 404
     assert site.get("/api/unknown").json() == {"detail": "Not Found"}

@@ -110,6 +110,7 @@ export function tripRoutes(progress) {
   const member = (user_id, name) => ({
     user_id,
     name,
+    role: user_id === 1 ? 'owner' : 'member',
     has_budget: true,
     preferences: [],
     check_yourself: [],

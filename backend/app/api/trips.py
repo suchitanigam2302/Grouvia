@@ -11,7 +11,7 @@ from app.catalogue import get_catalogue
 from app.core.config import get_settings
 from app.models import Trip
 from app.schemas.approval import ApprovalInput
-from app.schemas.trip import BudgetInput
+from app.schemas.trip import BudgetInput, TripCreate
 from app.schemas.views import ItineraryView, NegotiationView, TripMemberView, TripView
 from app.services import itineraries, trips
 from app.services.approvals import ApprovalOutcome, decide
@@ -31,6 +31,16 @@ class DecisionView(BaseModel):
 @router.get("", response_model=TripView)
 def get_trip(db: DB, user: CurrentUser, trip_id: int) -> Trip:
     return trips.get_trip(db, trip_id, user.id)
+
+
+@router.put("", response_model=TripView)
+def update_trip(db: DB, user: CurrentUser, trip_id: int, data: TripCreate) -> Trip:
+    return trips.update_trip(db, trip_id, user.id, data)
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+def delete_trip(db: DB, user: CurrentUser, trip_id: int) -> None:
+    trips.delete_trip(db, trip_id, user.id)
 
 
 @router.put("/budget", status_code=status.HTTP_204_NO_CONTENT)

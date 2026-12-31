@@ -52,6 +52,12 @@ def add_member(
     return AddedView(joined=member is not None)
 
 
+@router.delete("/{group_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_member(db: DB, user: CurrentUser, group_id: int, user_id: int) -> None:
+    """With your own ID you leave the group. The owner can remove anybody."""
+    groups.remove_member(db, group_id, user.id, user_id)
+
+
 @router.get("/{group_id}/invitations", response_model=list[InvitationView])
 def list_invitations(db: DB, user: CurrentUser, group_id: int) -> list[GroupInvitation]:
     return invitations.list_invitations(db, group_id, user.id)

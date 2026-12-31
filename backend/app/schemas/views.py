@@ -87,6 +87,7 @@ class TripMemberView(BaseModel):
 
     user_id: int
     name: str
+    role: GroupRole
     has_budget: bool
     preferences: list[PreferenceInput]
     # Hard limits that the system has no data for, such as an allergy

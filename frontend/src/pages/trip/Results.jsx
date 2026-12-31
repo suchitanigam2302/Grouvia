@@ -33,6 +33,16 @@ export function Results() {
   if (status === 'failed') return <NoPlan round={last} />
 
   const agreed = last.status === 'consensus'
+  if (agreed && status === 'planning') {
+    return (
+      <Empty title="The trip has changed">
+        <p>
+          The last plan no longer fits. <Link to="../members">Negotiate again</Link> to get a new
+          one.
+        </p>
+      </Empty>
+    )
+  }
   const canChoose = !agreed && (status === 'planning' || choose.busy)
   const plans = agreed ? last.plans.slice(0, 1) : last.plans
   return (

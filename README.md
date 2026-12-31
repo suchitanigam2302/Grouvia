@@ -12,6 +12,12 @@ fairness before the group approves the final itinerary.
 - **Fairness.** One unhappy member lowers the group score, and members who lost out before get priority.
 - **Invitations by email.** Friends without an account get a link to join the group.
 - **Approval by everyone.** A change request starts a new negotiation.
+- **Plans can change.** Members can edit a trip or leave a group, and nobody can block it by staying silent.
+- **Accounts.** Password or Google login, password reset by email, and limits on failed logins and AI use.
+
+![Each agent proposes places for its own member](.github/images/negotiation.png)
+
+![The final itinerary with times and costs](.github/images/itinerary.png)
 
 ## Does it work?
 

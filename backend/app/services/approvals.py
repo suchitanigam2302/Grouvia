@@ -107,12 +107,17 @@ def apply_change_requests(db: Session, llm: StructuredLLM, trip_id: int) -> None
             ItineraryApproval.feedback.is_not(None),
         )
     ).all()
-    for user_id, feedback in requests:
+    # Ask the LLM about everyone before saving anything, so a failure changes nothing.
+    wishes = [(user_id, analyze_preferences(llm, feedback)) for user_id, feedback in requests]
+    for user_id, found in wishes:
         current = {override_key(p): p for p in effective_preferences(db, user_id, trip_id)}
-        for request in analyze_preferences(llm, feedback):
+        for request in found:
             stronger = _strengthen(current.get(override_key(request)), request)
             if stronger is not None:
                 save_preference(db, user_id, stronger, trip_id)
+    # Done with this version. Otherwise every retry would raise the same weights again.
+    version.status = VersionStatus.SUPERSEDED
+    db.commit()
 
 
 def _strengthen(

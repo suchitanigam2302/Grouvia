@@ -1,8 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
 import { fakeApi, itinerary, negotiation, openApp, tripRoutes } from './helpers'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 
 test('visitors must log in, and return to the page they wanted', async () => {
   const sent = fakeApi({
@@ -180,4 +181,47 @@ test('a new password is saved with the secret from the link', async () => {
   expect(sent).toEqual([
     { key: 'POST /auth/reset-password', data: { token: 'secret', password: 'long-password' } },
   ])
+})
+
+test('after new dates the old plan is not offered any more', async () => {
+  fakeApi(tripRoutes(negotiation('planning', 'consensus')))
+  openApp('/trips/7/results')
+  expect(await screen.findByText('The trip has changed')).toBeInTheDocument()
+  expect(screen.queryByText('Open the itinerary')).toBeNull()
+  expect(document.title).toBe('Winter trip | Grouvia')
+})
+
+test('the owner removes a member only after confirming', async () => {
+  const sent = fakeApi({
+    'GET /groups': [{ id: 3, name: 'Friends' }],
+    'GET /groups/3/members': [
+      { user_id: 1, name: 'Asha', role: 'owner' },
+      { user_id: 2, name: 'Ravi', role: 'member' },
+    ],
+    'GET /groups/3/trips': [],
+    'GET /groups/3/shared-memories': [],
+    'GET /groups/3/invitations': [],
+    'DELETE /groups/3/members/2': new Response(null, { status: 204 }),
+  })
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+  vi.stubGlobal('confirm', confirm)
+  openApp('/groups/3')
+  const button = await screen.findByRole('button', { name: 'Remove Ravi' })
+  await userEvent.click(button)
+  expect(sent).toEqual([])
+  await userEvent.click(button)
+  await waitFor(() => expect(sent[0]?.key).toBe('DELETE /groups/3/members/2'))
+})
+
+test('a crash shows a message instead of a white page', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const Broken = () => {
+    throw new Error('bug')
+  }
+  render(
+    <ErrorBoundary>
+      <Broken />
+    </ErrorBoundary>,
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
 })

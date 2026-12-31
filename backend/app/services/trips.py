@@ -7,11 +7,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.algorithms.proposal_rules import unverified_constraints
-from app.models import Trip, TripConstraint
+from app.models import GroupRole, Trip, TripConstraint
 from app.models.trip import ConstraintType, TripStatus
 from app.schemas.trip import BudgetInput, MemberContext, TripCreate
 from app.schemas.views import TripMemberView
-from app.services.errors import ConflictError, NotFoundError
+from app.services.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.services.groups import list_members, require_membership
 from app.services.preferences import effective_preferences
 
@@ -34,6 +34,45 @@ def get_trip(db: Session, trip_id: int, requester_id: int) -> Trip:
     except NotFoundError as exc:
         raise NotFoundError("Trip not found") from exc
     return trip
+
+
+def update_trip(db: Session, trip_id: int, requester_id: int, data: TripCreate) -> Trip:
+    """Change the name, dates or group budget. Any member may, just like creating a trip."""
+    trip = _lock_trip(db, trip_id, requester_id)
+    if trip.status in (TripStatus.NEGOTIATING, TripStatus.FINALIZED):
+        raise ConflictError("The trip cannot change while negotiating or after finalizing")
+    before = (trip.start_date, trip.end_date, trip.group_budget)
+    for name, value in data.model_dump().items():
+        setattr(trip, name, value)
+    after = (trip.start_date, trip.end_date, trip.group_budget)
+    if after != before and trip.status is TripStatus.AWAITING_APPROVAL:
+        # The itinerary was made for the old dates and budget, so nobody may approve it now.
+        # It stays "proposed": the next negotiation still reads the feedback on it.
+        trip.status = TripStatus.PLANNING
+    db.commit()
+    return trip
+
+
+def delete_trip(db: Session, trip_id: int, requester_id: int) -> None:
+    """Delete a trip with its negotiation and itineraries. Memories of it stay."""
+    trip = _lock_trip(db, trip_id, requester_id)
+    if require_membership(db, trip.group_id, requester_id).role is not GroupRole.OWNER:
+        raise PermissionDeniedError("Only the group owner can delete a trip")
+    if trip.status is TripStatus.NEGOTIATING:
+        raise ConflictError("The agents are negotiating. Wait until they have finished.")
+    db.delete(trip)
+    db.commit()
+
+
+def _lock_trip(db: Session, trip_id: int, requester_id: int) -> Trip:
+    """Nobody else can change this trip or start a negotiation until the commit."""
+    get_trip(db, trip_id, requester_id)
+    return db.scalars(
+        select(Trip)
+        .where(Trip.id == trip_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
 
 
 def set_budget(db: Session, trip_id: int, user_id: int, data: BudgetInput) -> None:
@@ -81,6 +120,7 @@ def list_trip_members(db: Session, trip_id: int, requester_id: int) -> list[Trip
             TripMemberView(
                 user_id=member.user_id,
                 name=member.user.name,
+                role=member.role,
                 has_budget=get_budget(db, trip_id, member.user_id) is not None,
                 preferences=preferences,
                 check_yourself=unverified_constraints(preferences),
